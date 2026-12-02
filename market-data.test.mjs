@@ -4,15 +4,36 @@ import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 
 const source = await readFile(new URL('./market-data.js', import.meta.url), 'utf8');
-function setup(handler, saved = '{}', proxy = false) {
+function setup(handler, saved = '{}', offline = () => false) {
+  const requests = [];
+  // Serve the data/market.js snapshot from the same fixtures as the live TWSE URLs; a route
+  // whose fixture throws is left out of the snapshot, as when the daily job misses it.
+  const snapshot = () => {
+    const body = {};
+    for (const [route, name] of [['prices', 'STOCK_DAY_ALL'], ['yields', 'BWIBBU_ALL']]) {
+      try { body[route] = handler('https://openapi.twse.com.tw/v1/exchangeReport/' + name); } catch {}
+    }
+    return body;
+  };
+  const window = {};
+  const document = {
+    createElement: () => ({remove() {}}),
+    head: {appendChild(script) {
+      requests.push(script.src.split('?')[0]);
+      queueMicrotask(() => {
+        if (offline()) return script.onerror();
+        window.CashflowMarketSnapshot = snapshot();
+        script.onload();
+      });
+    }}
+  };
   const sandbox = {
-    window: {}, document: {querySelector: () => proxy ? {} : null},
-    localStorage: {getItem: () => saved, setItem: () => {}},
+    window, document, localStorage: {getItem: () => saved, setItem: () => {}},
     URL, URLSearchParams, AbortController, setTimeout, clearTimeout,
-    fetch: async url => ({ok: true, json: async () => handler(String(url))})
+    fetch: async url => { requests.push(String(url)); if (offline()) throw new Error('Offline'); return {ok: true, json: async () => handler(String(url))}; }
   };
   vm.runInNewContext(source, sandbox);
-  return sandbox.window.CashflowMarket;
+  return Object.assign(sandbox.window.CashflowMarket, {requests});
 }
 const fields = ['證券代號', '除息交易日', '收益分配金額 (每1受益權益單位)'];
 const fixtures = url => {
@@ -149,10 +170,19 @@ test('cache rejects invalid yield and date values', () => {
   })).cached();
   assert.deepEqual(Object.keys(records), ['1101']);
 });
-test('local service uses fixed same-origin proxy routes', async () => {
-  const urls = [];
-  await setup(url => {urls.push(url); return [];}, '{}', true).update(['1101']);
-  assert.deepEqual(urls.sort(), ['/api/market/prices', '/api/market/yields']);
+test('prices and yields share one download of the daily snapshot', async () => {
+  const market = setup(() => []);
+  await market.update(['1101']);
+  assert.deepEqual(Array.from(market.requests), ['data/market.js']);
+});
+test('a failed snapshot download is retried on the next update', async () => {
+  let offline = true;
+  const market = setup(fixtures, '{}', () => offline);
+  assert.equal(Object.keys((await market.update(['1101'])).records).length, 0);
+  offline = false;
+  const {records} = await market.update(['1101']);
+  assert.ok(Math.abs(records['1101'].yield - .0289) < 1e-12);
+  assert.equal(market.requests.length, 2);
 });
 test('records carry official names and unknown codes are reported', async () => {
   const {records, warnings} = await setup(url => {

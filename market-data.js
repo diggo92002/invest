@@ -1,4 +1,4 @@
-/* Official TWSE daily data. No API key or third-party proxy. */
+/* TWSE daily data: prices and yields from the daily data/market.js snapshot, dividends live. No API key. */
 window.CashflowMarket = (() => {
   // Single source of truth: server.mjs loads these same endpoints for its proxy.
   const endpoints = Object.freeze({
@@ -34,9 +34,47 @@ window.CashflowMarket = (() => {
     return shifted.toISOString().slice(0, 10);
   }
   const compact = isoDate => isoDate.replace(/-/g, '');
+  // openapi.twse.com.tw blocks cross-origin browser reads, so a GitHub Action saves its
+  // prices and yields daily to this file. The other endpoints allow browser reads directly.
+  // It is a script, not JSON, because browsers refuse fetch() on file:// but still load scripts,
+  // so the page also works when index.html is opened straight from disk.
+  const snapshotPath = 'data/market.js';
+  const snapshotRoutes = ['prices', 'yields'];
+  let snapshot = null;
+  function loadScript() {
+    return new Promise((resolve, reject) => {
+      delete window.CashflowMarketSnapshot;
+      const script = document.createElement('script');
+      const done = (error) => {
+        clearTimeout(timer); script.remove();
+        const data = window.CashflowMarketSnapshot;
+        if (error || !data) reject(error || new Error('Snapshot empty')); else resolve(data);
+      };
+      const timer = setTimeout(() => done(new Error('Snapshot timeout')), 20000);
+      script.onload = () => done();
+      script.onerror = () => done(new Error('Snapshot unavailable'));
+      script.src = snapshotPath + '?t=' + Date.now(); // Bypass the cache for hourly refreshes.
+      document.head.appendChild(script);
+    });
+  }
+  function loadSnapshot() {
+    // update() asks for prices and yields together; share one download between them.
+    if (!snapshot || Date.now() - snapshot.time > 60000) {
+      const promise = loadScript();
+      snapshot = {time: Date.now(), promise};
+      promise.catch(() => { if (snapshot?.promise === promise) snapshot = null; });
+    }
+    return snapshot.promise;
+  }
   async function json(route, params) {
-    const base = document.querySelector('meta[name="market-proxy"]') ? '/api/market/' + route : endpoints[route];
-    const url = base + (params ? '?' + new URLSearchParams(params) : '');
+    if (snapshotRoutes.includes(route)) {
+      const data = await loadSnapshot();
+      if (!Array.isArray(data?.[route])) throw new Error('Snapshot missing ' + route);
+      return data[route];
+    }
+    return get(endpoints[route] + (params ? '?' + new URLSearchParams(params) : ''));
+  }
+  async function get(url) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);
     try {
@@ -182,5 +220,5 @@ window.CashflowMarket = (() => {
     const months=[...new Set(payments.filter(d=>d>shift(latest,-1)).map(d=>Number(d.slice(5,7))))].sort((a,b)=>a-b);
     return {...record,months};
   }
-  return {endpoints, cached, save, cachedPrices, savePrices, update, lookup};
+  return {endpoints, snapshotRoutes, cached, save, cachedPrices, savePrices, update, lookup};
 })();

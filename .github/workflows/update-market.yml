@@ -1,0 +1,33 @@
+name: Update market data
+
+on:
+  schedule:
+    # 10:30 and 13:30 UTC = 18:30 and 21:30 Taipei, Monday to Friday (after TWSE publishes the day's data).
+    - cron: '30 10 * * 1-5'
+    - cron: '30 13 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-market
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/update-market.mjs
+      - name: Commit if changed
+        run: |
+          git add data/market.js
+          if git diff --cached --quiet; then echo "No change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update market data"
+          git push
