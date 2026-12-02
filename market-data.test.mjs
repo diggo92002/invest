@@ -195,3 +195,11 @@ test('records carry official names and unknown codes are reported', async () => 
   assert.ok(warnings.includes('9999 查無上市資料（可能為上櫃或代號錯誤）'));
   assert.ok(warnings.includes('00999 查無上市資料（可能為上櫃或代號錯誤）'));
 });
+test('ETF dividends accept the newer {status: "ok"} response format', async () => {
+  const {records} = await setup(url => {
+    if (!url.includes('etfDiv')) return fixtures(url);
+    const {stat, ...rest} = fixtures(url);
+    return {...rest, status: 'ok'};
+  }).update(['0056'], {'0056': 4});
+  assert.equal(records['0056'].yield, .1);
+});

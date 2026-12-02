@@ -34,6 +34,8 @@ window.CashflowMarket = (() => {
     return shifted.toISOString().slice(0, 10);
   }
   const compact = isoDate => isoDate.replace(/-/g, '');
+  // TWSE etfDiv used to answer {stat: 'OK'}; since late 2026 it answers {status: 'ok'}.
+  const dividendsOK = data => data?.stat === 'OK' || String(data?.status).toLowerCase() === 'ok';
   // openapi.twse.com.tw blocks cross-origin browser reads, so a GitHub Action saves its
   // prices and yields daily to this file. The other endpoints allow browser reads directly.
   // It is a script, not JSON, because browsers refuse fetch() on file:// but still load scripts,
@@ -111,7 +113,7 @@ window.CashflowMarket = (() => {
     const codeIndex = fields.findIndex(field => /證券代號/.test(field));
     const dateIndex = fields.findIndex(field => /除息交易日/.test(field));
     const amountIndex = fields.findIndex(field => /收益分配金額/.test(field));
-    if (dividends.stat !== 'OK' || !Array.isArray(dividends.data) || [codeIndex, dateIndex, amountIndex].some(index => index < 0)) throw new Error('Unexpected dividend data');
+    if (!dividendsOK(dividends) || !Array.isArray(dividends.data) || [codeIndex, dateIndex, amountIndex].some(index => index < 0)) throw new Error('Unexpected dividend data');
     const byCode = new Map();
     for (const row of dividends.data) {
       const list = byCode.get(row[codeIndex]) || [];
@@ -204,7 +206,7 @@ window.CashflowMarket = (() => {
     if(isETF(code)) {
       const data=await json('dividends',{response:'json',startDate:compact(shift(today,-2)),endDate:compact(today),stkNo:''});
       const fields=data.fields||[], ci=fields.findIndex(f=>/證券代號/.test(f)), pi=fields.findIndex(f=>/收益分配發放日/.test(f)), ai=fields.findIndex(f=>/收益分配金額/.test(f));
-      if(data.stat!=='OK'||!Array.isArray(data.data)||[ci,pi,ai].some(i=>i<0)) throw new Error('配息月份資料格式異常');
+      if(!dividendsOK(data)||!Array.isArray(data.data)||[ci,pi,ai].some(i=>i<0)) throw new Error('配息月份資料格式異常');
       payments=data.data.filter(r=>r[ci]===code&&number(r[ai])>0).map(r=>date(r[pi]));
     } else {
       const data=await json('stockDividends',{dataset:'TaiwanStockDividend',data_id:code,start_date:shift(today,-2)});
