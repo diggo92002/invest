@@ -1,11 +1,10 @@
-/* Official TWSE daily data. No API key or third-party proxy. */
+/* TWSE daily data: prices and yields from the daily data/market.js snapshot, dividends live. No API key. */
 window.CashflowMarket = (() => {
-  // All endpoints send Access-Control-Allow-Origin: *, so a static page (GitHub Pages)
-  // can call them directly. The openapi.twse.com.tw equivalents do not.
+  // Single source of truth: server.mjs loads these same endpoints for its proxy.
   const endpoints = Object.freeze({
     stockDividends: 'https://api.finmindtrade.com/api/v4/data',
-    yields: 'https://www.twse.com.tw/rwd/zh/afterTrading/BWIBBU_d?response=json&selectType=ALL',
-    prices: 'https://www.twse.com.tw/rwd/zh/afterTrading/STOCK_DAY_ALL?response=open_data', // CSV
+    yields: 'https://openapi.twse.com.tw/v1/exchangeReport/BWIBBU_ALL',
+    prices: 'https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL',
     dividends: 'https://www.twse.com.tw/rwd/zh/ETF/etfDiv'
   });
   const cacheKey = 'cashflow-market-v1';
@@ -35,55 +34,54 @@ window.CashflowMarket = (() => {
     return shifted.toISOString().slice(0, 10);
   }
   const compact = isoDate => isoDate.replace(/-/g, '');
-  // TWSE switched from {stat:'OK'} to {status:'ok'}; accept both.
-  const twseOK = data => String(data?.stat ?? data?.status).toUpperCase() === 'OK';
-  async function request(route, params, asText) {
-    const url = endpoints[route] + (params ? '?' + new URLSearchParams(params) : '');
+  // openapi.twse.com.tw blocks cross-origin browser reads, so a GitHub Action saves its
+  // prices and yields daily to this file. The other endpoints allow browser reads directly.
+  // It is a script, not JSON, because browsers refuse fetch() on file:// but still load scripts,
+  // so the page also works when index.html is opened straight from disk.
+  const snapshotPath = 'data/market.js';
+  const snapshotRoutes = ['prices', 'yields'];
+  let snapshot = null;
+  function loadScript() {
+    return new Promise((resolve, reject) => {
+      delete window.CashflowMarketSnapshot;
+      const script = document.createElement('script');
+      const done = (error) => {
+        clearTimeout(timer); script.remove();
+        const data = window.CashflowMarketSnapshot;
+        if (error || !data) reject(error || new Error('Snapshot empty')); else resolve(data);
+      };
+      const timer = setTimeout(() => done(new Error('Snapshot timeout')), 20000);
+      script.onload = () => done();
+      script.onerror = () => done(new Error('Snapshot unavailable'));
+      script.src = snapshotPath + '?t=' + Date.now(); // Bypass the cache for hourly refreshes.
+      document.head.appendChild(script);
+    });
+  }
+  function loadSnapshot() {
+    // update() asks for prices and yields together; share one download between them.
+    if (!snapshot || Date.now() - snapshot.time > 60000) {
+      const promise = loadScript();
+      snapshot = {time: Date.now(), promise};
+      promise.catch(() => { if (snapshot?.promise === promise) snapshot = null; });
+    }
+    return snapshot.promise;
+  }
+  async function json(route, params) {
+    if (snapshotRoutes.includes(route)) {
+      const data = await loadSnapshot();
+      if (!Array.isArray(data?.[route])) throw new Error('Snapshot missing ' + route);
+      return data[route];
+    }
+    return get(endpoints[route] + (params ? '?' + new URLSearchParams(params) : ''));
+  }
+  async function get(url) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);
     try {
       const response = await fetch(url, {signal: controller.signal, cache: 'no-store', credentials: 'omit'});
       if (!response.ok) throw new Error('HTTP ' + response.status);
-      return await (asText ? response.text() : response.json());
+      return await response.json();
     } finally { clearTimeout(timeout); }
-  }
-  const json = (route, params) => request(route, params, false);
-  function parseCSV(text) {
-    const rows = [];
-    let row = [], field = '', quoted = false;
-    for (let i = 0; i < text.length; i++) {
-      const ch = text[i];
-      if (quoted) {
-        if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
-        else if (ch === '"') quoted = false;
-        else field += ch;
-      } else if (ch === '"') quoted = true;
-      else if (ch === ',') { row.push(field); field = ''; }
-      else if (ch === '\n' || ch === '\r') {
-        if (ch === '\r' && text[i + 1] === '\n') i++;
-        row.push(field); field = '';
-        if (row.some(cell => cell !== '')) rows.push(row);
-        row = [];
-      } else field += ch;
-    }
-    row.push(field);
-    if (row.some(cell => cell !== '')) rows.push(row);
-    return rows;
-  }
-  // Normalise both TWSE feeds to the {Code, Name, ...} rows the calculations use.
-  async function fetchPrices() {
-    const [header = [], ...rows] = parseCSV(await request('prices', null, true));
-    const col = name => header.findIndex(field => field.trim() === name);
-    const [di, ci, ni, pi] = ['日期', '證券代號', '證券名稱', '收盤價'].map(col);
-    if ([di, ci, pi].some(index => index < 0)) throw new Error('Unexpected price data');
-    return rows.map(row => ({Date: row[di], Code: row[ci]?.trim(), Name: ni < 0 ? undefined : row[ni], ClosingPrice: row[pi]}));
-  }
-  async function fetchYields() {
-    const data = await json('yields');
-    const fields = data.fields || [];
-    const [ci, ni, yi] = [/證券代號/, /證券名稱/, /殖利率/].map(pattern => fields.findIndex(field => pattern.test(field)));
-    if (!twseOK(data) || !Array.isArray(data.data) || [ci, yi].some(index => index < 0)) throw new Error('Unexpected yield data');
-    return data.data.map(row => ({Date: data.date, Code: String(row[ci]).trim(), Name: ni < 0 ? undefined : row[ni], DividendYield: row[yi]}));
   }
   function valid(record) {
     return record && Number.isFinite(record.yield) && record.yield >= 0 && record.yield <= maxYield
@@ -99,12 +97,21 @@ window.CashflowMarket = (() => {
   function save(records) {
     try { localStorage.setItem(cacheKey, JSON.stringify(records)); } catch { /* Private/storage-disabled mode. */ }
   }
+  function cachedPrices() {
+    try {
+      return Object.fromEntries(Object.entries(JSON.parse(localStorage.getItem('cashflow-prices-v1') || '{}'))
+        .filter(([, r]) => r && Number.isFinite(r.price) && r.price > 0 && date(r.priceDate) === r.priceDate && r.priceDate <= taipeiDate.format(new Date())));
+    } catch { return {}; }
+  }
+  function savePrices(prices) {
+    try { localStorage.setItem('cashflow-prices-v1', JSON.stringify(prices)); } catch {}
+  }
   function etfRecords(dividends, prices, frequencies, records, warn) {
     const fields = dividends.fields || [];
     const codeIndex = fields.findIndex(field => /證券代號/.test(field));
     const dateIndex = fields.findIndex(field => /除息交易日/.test(field));
     const amountIndex = fields.findIndex(field => /收益分配金額/.test(field));
-    if (!twseOK(dividends) || !Array.isArray(dividends.data) || [codeIndex, dateIndex, amountIndex].some(index => index < 0)) throw new Error('Unexpected dividend data');
+    if (dividends.stat !== 'OK' || !Array.isArray(dividends.data) || [codeIndex, dateIndex, amountIndex].some(index => index < 0)) throw new Error('Unexpected dividend data');
     const byCode = new Map();
     for (const row of dividends.data) {
       const list = byCode.get(row[codeIndex]) || [];
@@ -131,7 +138,7 @@ window.CashflowMarket = (() => {
       // Missing distributions or amounts must not silently become a zero yield.
       if (used.some(row => !Number.isFinite(row.amount))) { warn(code + ' 配息金額缺漏'); continue; }
       const annual = used.reduce((sum, row) => sum + row.amount, 0);
-      const record = {yield: annual / close, date: priceDate, name: cleanName(price.Name),
+      const record = {yield: annual / close, price: close, priceDate, date: priceDate, name: cleanName(price.Name),
         method: known ? '最近 ' + expected + ' 次除息金額／收盤價' : '近一年除息金額／收盤價（配息頻率未知）'};
       if (valid(record)) records[code] = record;
       else warn(code + ' 計算結果超出合理範圍，未採用');
@@ -151,7 +158,7 @@ window.CashflowMarket = (() => {
     const wantETFs = codes.some(isETF);
     const notListed = (found, etf) => codes.filter(code => isETF(code) === etf && !found.has(code))
       .forEach(code => warn(code + ' 查無上市資料（可能為上櫃或代號錯誤）'));
-    const [yields, prices] = await Promise.allSettled([fetchYields(), fetchPrices()]);
+    const [yields, prices] = await Promise.allSettled([json('yields'), json('prices')]);
     if (yields.status === 'fulfilled' && Array.isArray(yields.value)) {
       const found = new Set();
       for (const row of yields.value) {
@@ -175,7 +182,18 @@ window.CashflowMarket = (() => {
         } catch { warn('ETF 配息資料取得失敗'); }
       }
     } else if (wantETFs) warn('ETF 收盤價資料取得失敗');
-    return {records, warnings};
+    const closingPrices = {};
+    if (prices.status === 'fulfilled' && Array.isArray(prices.value)) {
+      for (const row of prices.value) {
+        const record = records[row.Code], close = number(row.ClosingPrice), priceDate = date(row.Date);
+        if (wanted.has(row.Code) && close > 0 && priceDate && priceDate <= taipeiDate.format(new Date())) {
+          const previous = closingPrices[row.Code];
+          if (!previous || priceDate >= previous.priceDate) closingPrices[row.Code] = {price: close, priceDate};
+          if (record) Object.assign(record, closingPrices[row.Code]);
+        }
+      }
+    }
+    return {records, prices: closingPrices, warnings};
   }
   async function lookup(code) {
     const today=taipeiDate.format(new Date());
@@ -186,7 +204,7 @@ window.CashflowMarket = (() => {
     if(isETF(code)) {
       const data=await json('dividends',{response:'json',startDate:compact(shift(today,-2)),endDate:compact(today),stkNo:''});
       const fields=data.fields||[], ci=fields.findIndex(f=>/證券代號/.test(f)), pi=fields.findIndex(f=>/收益分配發放日/.test(f)), ai=fields.findIndex(f=>/收益分配金額/.test(f));
-      if(!twseOK(data)||!Array.isArray(data.data)||[ci,pi,ai].some(i=>i<0)) throw new Error('配息月份資料格式異常');
+      if(data.stat!=='OK'||!Array.isArray(data.data)||[ci,pi,ai].some(i=>i<0)) throw new Error('配息月份資料格式異常');
       payments=data.data.filter(r=>r[ci]===code&&number(r[ai])>0).map(r=>date(r[pi]));
     } else {
       const data=await json('stockDividends',{dataset:'TaiwanStockDividend',data_id:code,start_date:shift(today,-2)});
@@ -202,5 +220,5 @@ window.CashflowMarket = (() => {
     const months=[...new Set(payments.filter(d=>d>shift(latest,-1)).map(d=>Number(d.slice(5,7))))].sort((a,b)=>a-b);
     return {...record,months};
   }
-  return {endpoints, cached, save, update, lookup};
+  return {endpoints, snapshotRoutes, cached, save, cachedPrices, savePrices, update, lookup};
 })();
