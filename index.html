@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>/* iPhone／iPad：點輸入框不自動放大、打完不會卡在放大狀態（iOS 仍可兩指縮放） */
+    if(/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))document.querySelector('meta[name=viewport]').content='width=device-width, initial-scale=1.0, maximum-scale=1.0';</script>
   <title>現金流配息計畫｜貸款還款儀表板</title>
   <meta name="description" content="把季度配息排成每月現金流，檢查是否足以支應貸款月付金。" />
   <style>
