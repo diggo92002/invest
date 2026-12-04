@@ -593,7 +593,9 @@
     }
     // 月曆：跟著圖表的「已扣／不扣」切換（一律顯示全部持有人合計）。
     function renderCalendar(q,pay){
-      $('#calendar').innerHTML=q.map((v,i)=>'<div class="month '+(v<pay?'alert':'')+'"><strong>'+months[i]+'</strong><span>'+money(v)+'</span><em>'+(v>=pay?'可覆蓋月付<b>餘 +'+money(v-pay)+'</b>':'需預留<b>缺 '+money(pay-v)+'</b>')+'</em></div>').join('');
+      // 月曆只顯示數字（不加 NT$），格子較窄時才放得下。
+      const n=v=>Math.round(v).toLocaleString('zh-TW');
+      $('#calendar').innerHTML=q.map((v,i)=>'<div class="month '+(v<pay?'alert':'')+'"><strong>'+months[i]+'</strong><span>'+n(v)+'</span><em>'+(v>=pay?'可覆蓋月付<b>餘 +'+n(v-pay)+'</b>':'需預留<b>缺 '+n(pay-v)+'</b>')+'</em></div>').join('');
     }
     // Cash-flow chart: 'month' = bars vs the payment line; 'cum' = running total of (dividends − payment).
     const flowKey='cashflow-chart-v1';
