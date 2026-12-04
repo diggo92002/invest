@@ -178,6 +178,8 @@
     .tax-detail{font-size:12px;color:var(--ink)}.tax-detail>summary{cursor:pointer;color:var(--green);font-weight:700}.tax-detail b{display:block;margin-top:4px}.tax-row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px dashed var(--line)}.tax-row.total{font-weight:800;color:var(--green)}.tax-detail small{display:block;color:var(--muted)}
     .shell .bar-val.neg{color:#d93025}
     .insight-form{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:12px;color:var(--muted)}.insight-form input{width:64px;border:1px solid var(--line);border-radius:6px;text-align:right;font-size:13px;padding-left:4px!important;padding-right:4px!important}
+    .shell .stock.soon{background:#fff8d6;border-color:#f0dc8a}
+    .shell .stock-row{grid-template-columns:repeat(4,minmax(0,1fr))}.div-cell .div-value{font-size:14px;font-weight:700;color:var(--ink)}
   </style>
 </head>
 <body>
@@ -245,7 +247,7 @@
     }
     let closingPrices=CashflowMarket.cachedPrices();
     function updatePurchaseQuantities(principal){
-      const byCode=Object.fromEntries(allStocks().map(s=>[s.code,s])), split=[];
+      const byCode=Object.fromEntries(allStocks().map(s=>[s.code,s])), split=[], nextDates=[];
       document.querySelectorAll('#stocks .stock').forEach(card=>{
         const code=card.dataset.code, record=closingPrices[code]||marketRecords[code];
         const price=record?.price>0?record.price:null;
@@ -259,15 +261,29 @@
         const actual=byCode[code]&&payoutsOf(byCode[code]);
         // 預計配息：依可買股數 × 每單位配息（扣補充保費後）；日期用已公告的，否則以去年同期推估。
         const plan=byCode[code]?upcomingPayouts(byCode[code],shares,budget):[];
-        const md=d=>Number(d.slice(5,7))+'/'+Number(d.slice(8,10));
-        const payDay=x=>x.date?md(x.date)+' 發':'約 '+x.month+' 月';
+        const md=d=>Number(d.slice(5,7))+'/'+Number(d.slice(8,10)), ymd=d=>d.slice(0,4)+'/'+md(d);
+        const payDay=x=>x.date?ymd(x.date)+' 發':'約 '+x.month+' 月';
+        // 最近一次實際配息是哪一天發的（用來說明上限依據）。
+        const lastPay=actual?actual[actual.length-1]:null, lastWhen=lastPay?'（'+ymd(lastPay.payDate||lastPay.exDate)+' 發放）':'';
         const over=x=>x.gross!=null&&overThreshold(x.gross);
         const amt=x=>x.net==null?'—':money(x.net);
         const per=x=>holders>1&&x.gross!=null?'每人 '+money(x.gross/holders):'';
         // 卡片只放三件事：可買多少、下次哪天發多少、會不會被扣補充保費；其餘收進「明細」。
+        // 公告配息：最近一筆已公告（還沒發放）的每單位金額；只有推估時顯示「—」。
+        const ann=plan.find(x=>x.announced&&Number.isFinite(x.amount));
+        const divValue=card.querySelector('.div-value');
+        divValue.textContent=ann?ann.amount+' 元':'—';
+        divValue.title=ann?'除息 '+(ann.exDate?ymd(ann.exDate):'—')+'・'+(ann.date?ymd(ann.date):'—')+' 發放':'還沒公告，下方金額為推估';
         const nextPay=card.querySelector('.next-pay');
-        nextPay.textContent=plan.length?'下次 '+payDay(plan[0])+' '+amt(plan[0])+(per(plan[0])?'（'+per(plan[0])+'）':''):'';
+        nextPay.textContent=plan.length?'下次 '+(plan[0].exDate?'除息 '+ymd(plan[0].exDate)+'・':'')+payDay(plan[0])+' '+amt(plan[0])+(per(plan[0])?'（'+per(plan[0])+'）':''):'';
         nextPay.classList.toggle('over',!!plan.length&&over(plan[0]));
+        // 淡黃色看「下一個除息日」（要在除息日前持有才領得到）；已除息、還沒發放的那期不算。
+        {const t=taipeiToday(), pad=n=>String(n).padStart(2,'0');
+         // 沒有除息資料（只知道約幾月發）：假設除息在發放前一個月的 15 日。
+         const exOf=x=>{if(x.exDate||x.date) return x.exDate||null; const Y=+t.slice(0,4), payY=x.month>+t.slice(5,7)?Y:Y+1;
+           return x.month===1?(payY-1)+'-12-15':payY+'-'+pad(x.month-1)+'-15';};
+         const next=plan.map(exOf).filter(d=>d&&d>t).sort()[0];
+         if(next) nextDates.push([card,next]);}
         // 以最近一次每單位配息估算：每人最多持有多少股，單筆配息才不滿 2 萬。
         const lastPer=actual?actual[actual.length-1].amount:(price&&byCode[code]?price*yieldOf(byCode[code])/byCode[code].months.length:0);
         const capShares=lastPer>0?Math.floor((premiumThreshold-0.01)/lastPer):null;
@@ -275,17 +291,20 @@
         const status=card.querySelector('.pay-status');
         status.className='pay-status'+(capShares===null?'':capOver?' bad':' good');
         status.textContent=capShares===null?'':capOver?'⚠ 每人多 '+lotText(each-capShares)+'，會扣補充保費':'✓ 不會扣補充保費';
-        status.title=capShares===null?'':'依最近一次每單位 '+(+lastPer.toFixed(3))+' 元，每人持有 '+lotText(capShares)+'以下，單筆不滿 2 萬';
+        status.title=capShares===null?'':'依最近一次'+lastWhen+'每單位 '+(+lastPer.toFixed(3))+' 元，每人持有 '+lotText(capShares)+'以下，單筆不滿 2 萬';
         const row=(cells,cls='')=>'<div class="plan-row'+cls+'">'+cells.map(c=>'<span>'+escapeHTML(c)+'</span>').join('')+'</div>';
         card.querySelector('.price-note').innerHTML=
           (plan.length?'<b>未來一年預計配息'+(holders>1?'（'+holders+' 人平分）':'')+'</b>'
             +row(['發放日','除息日','金額'+(holders>1?'（每人）':'')],' head')
-            +plan.map(x=>row([payDay(x).replace(' 發','')+(x.announced?' 公告':''),x.exDate?md(x.exDate):'—',amt(x)+(per(x)?'（'+money(x.gross/holders)+'）':'')],over(x)?' over':'')).join('')
-            +'<small>紅色＝每人單筆滿 2 萬，扣 2.11% 補充保費（金額已扣）。日期未公告者以去年同期推估。</small>':'')
-          +(capShares===null?'':'<p><b>不被扣補充保費的上限</b>：每人 '+escapeHTML(lotText(capShares))+(holders>1?'，'+holders+' 人合計 '+escapeHTML(lotText(capShares*holders)):'')+'（依最近一次每單位 '+(+lastPer.toFixed(3))+' 元）'+(capOver?'；<span class="over">目前每人 '+escapeHTML(lotText(each))+'，超過 '+escapeHTML(lotText(each-capShares))+'</span>':'')+'。</p>')
+            +plan.map(x=>row([(x.date?ymd(x.date):payDay(x))+(x.announced?' 公告':' 推估'),x.exDate?ymd(x.exDate):'—',amt(x)+(per(x)?'（'+money(x.gross/holders)+'）':'')],over(x)?' over':'')).join('')
+            +'<small>紅色＝每人單筆滿 2 萬，扣 2.11% 補充保費（金額已扣）。「推估」＝還沒公告，日期與每單位金額都照去年同一期。</small>':'')
+          +(capShares===null?'':'<p><b>不被扣補充保費的上限</b>：每人 '+escapeHTML(lotText(capShares))+(holders>1?'，'+holders+' 人合計 '+escapeHTML(lotText(capShares*holders)):'')+'（依最近一次'+lastWhen+'每單位 '+(+lastPer.toFixed(3))+' 元）'+(capOver?'；<span class="over">目前每人 '+escapeHTML(lotText(each))+'，超過 '+escapeHTML(lotText(each-capShares))+'</span>':'')+'。</p>')
           +'<p>'+escapeHTML('配置金額 '+money(budget)+(holders>1&&rest?'；分配後餘 '+rest+' 股':'')+'；'+(price?'收盤價 '+(record.priceDate||record.date):'尚無收盤價')+'。以 1 張＝1,000 股估算，未含手續費。'
-          +(actual?'近一年配息（每單位）：'+actual.map(p=>monthOf(p)+'月 '+p.amount+' 元').join('、')+'。':''))+'</p>';
+          +(actual?'近一年實際配息（每單位）：'+actual.map(p=>ymd(p.payDate||p.exDate)+' '+p.amount+' 元').join('、')+'。':''))+'</p>';
       });
+      // 下一個除息日最近的那一檔（可能不只一檔）底色標淡黃色。
+      const soonest=nextDates.reduce((m,[,k])=>!m||k<m?k:m,'');
+      document.querySelectorAll('#stocks .stock').forEach(card=>card.classList.toggle('soon',nextDates.some(([c,k])=>c===card&&k===soonest)));
       const box=$('#perPerson'); if(!box) return;
       box.hidden=holders<2||!split.length;
       if(box.hidden) return;
@@ -322,7 +341,9 @@
       const today=taipeiToday(), limit=(+today.slice(0,4)+1)+today.slice(4), actual=payoutsOf(stock);
       if(actual){
         const next=d=>d&&(+d.slice(0,4)+1)+d.slice(4);
+        const extra=(marketRecords[stock.code]?.announced||[]).filter(p=>Number.isFinite(p?.amount)&&/^\d{4}-\d{2}-\d{2}$/.test(p.exDate||''));
         const list=actual.map(p=>{const d=p.payDate||p.exDate, announced=d>today; return {date:announced?d:next(d),exDate:announced?p.exDate:next(p.exDate),amount:p.amount,announced};})
+          .concat(extra.map(p=>({date:p.payDate||p.exDate,exDate:p.exDate,amount:p.amount,announced:true})))
           .filter(x=>x.date>today&&x.date<=limit);
         // 已公告的那一期會取代日期相近（45 天內）的推估期，避免同一期算兩次。
         const days=d=>Date.parse(d)/864e5, announced=list.filter(x=>x.announced).map(x=>days(x.date));
@@ -528,6 +549,7 @@
         ? list.map(s=>'<div class="stock" data-code="'+s.code+'"><div class="stock-head"><h3><span class="stock-name">'+s.code+(s.name?' '+escapeHTML(s.name):'')+'</span>'+(s.custom?'<span class="stock-tag">自訂</span>':'')+'</h3><p>'+escapeHTML(s.note)+'</p></div>'
           +'<div class="stock-row">'+'<label class="stock-cell"><span>配置比例</span><span class="cell-value"><input class="alloc" inputmode="decimal" type="number" value="'+(allocation[s.code]||0)+'" min="0" max="100" step="1"><span>%</span></span></label>'
           +'<div class="stock-cell price-cell"><span>收盤價</span><span class="cell-value"><strong class="price-value">—</strong><span>元</span></span></div>'
+          +'<div class="stock-cell price-cell div-cell"><span>公告配息</span><span class="cell-value"><strong class="div-value">—</strong></span></div>'
           +'<label class="stock-cell yield-cell"><span>殖利率</span><span class="cell-value"><input class="yield-input" inputmode="decimal" type="number" min="0" max="100" step="0.01" aria-label="'+s.code+' 殖利率百分比"><span>%</span></span></label></div>'
           +'<div class="stock-meta"><output class="buy-quantity"></output><small class="yield-source"></small><button type="button" class="yield-auto">恢復自動</button></div>'
           +'<div class="stock-pay"><strong class="next-pay"></strong><span class="pay-status"></span></div>'

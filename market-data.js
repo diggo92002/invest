@@ -144,7 +144,10 @@ window.CashflowMarket = (() => {
       const record = {yield: annual / close, price: close, priceDate, date: priceDate, name: cleanName(price.Name),
         method: known ? '最近 ' + expected + ' 次除息金額／收盤價' : '近一年除息金額／收盤價（配息頻率未知）',
         // Each distribution per unit, oldest first, so the page can size every payout on its own.
-        payouts: used.map(({exDate, payDate, amount}) => ({exDate, payDate, amount})).reverse()};
+        payouts: used.map(({exDate, payDate, amount}) => ({exDate, payDate, amount})).reverse(),
+        // Distributions already announced with an amount but ex-dividend after the price date.
+        announced: history.filter(row => row.exDate > priceDate && Number.isFinite(row.amount))
+          .sort((a, b) => a.exDate.localeCompare(b.exDate)).map(({exDate, payDate, amount}) => ({exDate, payDate, amount}))};
       if (valid(record)) records[code] = record;
       else warn(code + ' 計算結果超出合理範圍，未採用');
     }
