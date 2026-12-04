@@ -407,6 +407,22 @@
     });
     if (added.length) { save(); msg('#divMsg', '已自動新增 ' + added.length + ' 筆配息：' + added.join('、') + '。金額以除息前持股估算，已扣匯費 10 元，請對照存摺修改。'); }
   }
+  // 給「分析」分頁的實際成績單：全部持有人合計。
+  window.ledgerReport = () => {
+    autoDividends();
+    const s = loanStatus(), pos = positions('all'), year = today().slice(0, 4);
+    const sum = (list, f) => list.reduce((a, x) => a + f(x), 0);
+    const divs = data.dividends, divYear = divs.filter(x => x.date?.startsWith(year));
+    return {
+      hasTrades: data.trades.length > 0, loan: s, year,
+      cost: sum(pos, p => p.cost), value: sum(pos, p => p.value), unrealized: sum(pos, p => p.unrealized), realized: sum(pos, p => p.realized),
+      tradeFees: sum(data.trades, t => num(t.fee) + num(t.tax)),
+      divNet: sum(divs, netOf), divPremium: sum(divs, x => num(x.premium)), divCount: divs.length,
+      divYearNet: sum(divYear, netOf), divYearGross: sum(divYear, x => num(x.amount)),
+      positions: pos.filter(p => p.shares > 0).map(p => ({ code: p.code, value: p.value, shares: p.shares })),
+      firstTrade: [...data.trades].sort(byDate)[0]?.date || ''
+    };
+  };
   function renderLedger() {
     autoDividends();
     fillCodePicks();
