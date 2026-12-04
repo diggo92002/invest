@@ -4,7 +4,7 @@
 (() => {
   // ---------- 分頁切換（可固定開啟頁） ----------
   const pageKey = 'cashflow-page-v1';
-  const pages = ['calc', 'ledger'];
+  const pages = ['calc', 'ledger', 'insight'];
   let pinned = 'calc', current = 'calc';
   try { const v = localStorage.getItem(pageKey); if (pages.includes(v)) pinned = v; } catch {}
 
@@ -16,6 +16,7 @@
     pin.setAttribute('aria-pressed', String(on));
     pin.textContent = on ? '★ 開啟時顯示此頁' : '☆ 設為開啟頁';
     if (page === 'ledger') renderLedger();
+    if (page === 'insight' && typeof renderInsight === 'function') renderInsight();
   }
   document.querySelector('.tabs').addEventListener('click', event => {
     const tab = event.target.closest('[data-page]');
@@ -49,6 +50,13 @@
   const priceOf = code => { const r = closingPrices[code] || marketRecords[code]; return r?.price > 0 ? r.price : 0; };
   const nameOf = code => allStocks().find(s => s.code === code)?.name || marketRecords[code]?.name || '';
   const signed = v => (v >= 0 ? '+' : '−') + money(Math.abs(v));
+  // 持有人：每筆買賣、配息記在某個人名下（owner＝第幾人，舊資料視為第 1 人）。人數預設跟試算頁的「人數」一樣。
+  const people = () => (Array.isArray(data.prefs?.people) && data.prefs.people.length ? data.prefs.people : Array.from({ length: Math.max(1, holders || 1) }, (_, i) => '持有人 ' + (i + 1)));
+  const ownerOf = x => (Number.isInteger(x.owner) && x.owner >= 0 ? x.owner : 0);
+  const ownerName = i => people()[i] || '持有人 ' + (i + 1);
+  let viewOwner = 'all';
+  const mine = x => viewOwner === 'all' || ownerOf(x) === viewOwner;
+  const dismissKey = x => x.code + '|' + x.date + '|' + ownerOf(x);
 
   // ---------- 計算 ----------
   // 本息平均攤還，逐期計算；利率變動時以剩餘本金、剩餘期數重算月付金。寬限期內只繳利息。
@@ -75,10 +83,11 @@
   }
 
   // 平均成本法：買進累加成本；賣出依平均成本扣除並計算已實現損益。
-  function positions() {
-    const map = {};
-    [...data.trades].sort(byDate).forEach(t => {
-      const p = map[t.code] ||= { code: t.code, shares: 0, cost: 0, realized: 0 };
+  function positions(owner = viewOwner) {
+    const map = {}, inView = x => owner === 'all' || ownerOf(x) === owner;
+    [...data.trades].filter(inView).sort(byDate).forEach(t => {
+      const p = map[t.code] ||= { code: t.code, shares: 0, cost: 0, realized: 0, byOwner: {} };
+      p.byOwner[ownerOf(t)] = (p.byOwner[ownerOf(t)] || 0) + (t.side === 'sell' ? -1 : 1) * num(t.shares);
       const qty = num(t.shares), gross = qty * num(t.price);
       if (t.side === 'sell') {
         const q = Math.min(qty, p.shares), avg = p.shares ? p.cost / p.shares : 0;
@@ -88,7 +97,7 @@
     });
     return Object.values(map).map(p => {
       const price = priceOf(p.code), value = p.shares * price;
-      const div = data.dividends.filter(x => x.code === p.code).reduce((a, x) => a + netOf(x), 0);
+      const div = data.dividends.filter(x => x.code === p.code && inView(x)).reduce((a, x) => a + netOf(x), 0);
       return { ...p, price, value, unrealized: price ? value - p.cost : 0, div };
     }).sort((a, b) => a.code.localeCompare(b.code));
   }
@@ -107,6 +116,7 @@
   // ---------- 畫面 ----------
   const el = $('#page-ledger');
   el.innerHTML = `
+    <div class="people-bar"><span>持有人</span><div class="owner-chips" id="ownerChips" role="group" aria-label="篩選持有人"></div><button type="button" class="link-btn" id="editPeople">修改名字／人數</button></div>
     <section class="summary" id="ledgerSummary"></section>
     <div class="ledger-grid">
       <article class="card"><details class="loan-fold" id="loanFold"><summary><h2>貸款實際條件</h2><span class="sub" id="loanBrief"></span><span class="fold-hint">展開</span></summary>
@@ -130,6 +140,7 @@
       <article class="card"><div class="section-head"><div><h2>買賣紀錄</h2><p class="sub">代號從試算頁顯示的標的選；手續費選券商折數（最低 20 元），證交稅賣出時才收。</p></div></div>
         <form class="ledger-add trade-add" id="tradeAdd">
           <input type="date" name="date" required aria-label="日期">
+          <select name="owner" class="owner-pick" aria-label="持有人"></select>
           <select name="side" aria-label="買或賣"><option value="buy">買進</option><option value="sell">賣出</option></select>
           <select name="code" class="code-pick" aria-label="代號"></select>
           <input name="codeOther" class="code-other" maxlength="7" placeholder="輸入代號" autocapitalize="characters" aria-label="其他代號" hidden>
@@ -149,6 +160,7 @@
       <article class="card"><div class="section-head"><div><h2>配息入帳</h2><p class="sub">有買進紀錄的 ETF，發放日一到會依除息前持股自動新增（標「自動」）；金額不對時按「編輯」修改，不要的按 × 刪除。補充保費留空時，單筆滿 2 萬以 2.11% 估算；匯費留空扣 10 元。</p></div></div>
         <form class="ledger-add div-add" id="divAdd">
           <input type="date" name="date" required aria-label="入帳日">
+          <select name="owner" class="owner-pick" aria-label="持有人"></select>
           <select name="code" class="code-pick" aria-label="代號"></select>
           <input name="codeOther" class="code-other" maxlength="7" placeholder="輸入代號" autocapitalize="characters" aria-label="其他代號" hidden>
           <input type="number" inputmode="numeric" min="0" step="1" name="amount" required placeholder="配息總額" aria-label="配息總額">
@@ -230,24 +242,49 @@
       if (keep && [...sel.options].some(o => o.value === keep)) sel.value = keep;
       sel.form.codeOther.hidden = sel.value !== 'other';
     });
+    const names = people();
+    document.querySelectorAll('#page-ledger .owner-pick').forEach(sel => {
+      const keep = sel.value;
+      sel.innerHTML = names.map((n, i) => '<option value="' + i + '">' + escapeHTML(n) + '</option>').join('');
+      sel.value = viewOwner !== 'all' ? String(viewOwner) : keep && +keep < names.length ? keep : '0';
+      sel.hidden = names.length < 2;
+    });
+    $('#ownerChips').innerHTML = names.length < 2 ? '<span class="sub">只有 1 人</span>' : ['all', ...names.map((_, i) => i)].map(o =>
+      '<button type="button" data-owner="' + o + '" aria-pressed="' + (o === viewOwner) + '">' + (o === 'all' ? '全部' : escapeHTML(names[o])) + '</button>').join('');
     syncTradeForm();
   }
+  $('#ownerChips').addEventListener('click', event => {
+    const b = event.target.closest('[data-owner]'); if (!b) return;
+    viewOwner = b.dataset.owner === 'all' ? 'all' : +b.dataset.owner; renderLedger();
+  });
+  $('#editPeople').addEventListener('click', () => {
+    const text = prompt('輸入持有人名字，用「、」或逗號分隔（人數＝名字數量）：', people().join('、'));
+    if (text == null) return;
+    const names = text.split(/[、,，\s]+/).map(x => x.trim()).filter(Boolean).slice(0, 10);
+    if (!names.length) return;
+    const used = Math.max(-1, ...data.trades.map(ownerOf), ...data.dividends.map(ownerOf));
+    if (names.length <= used) return alert('第 ' + (used + 1) + ' 人已有紀錄，名字至少要 ' + (used + 1) + ' 個。');
+    data.prefs = { ...(data.prefs || {}), people: names }; save();
+    if (viewOwner !== 'all' && viewOwner >= names.length) viewOwner = 'all';
+    renderLedger();
+  });
   $('#tradeAdd').addEventListener('submit', event => {
     event.preventDefault(); const v = formValues(event.target), code = pickedCode(v);
     const shares = Math.floor(num(v.lots)) * 1000 + Math.min(999, Math.floor(num(v.odd))), price = num(v.price);
     if (!codePattern.test(code)) return msg('#tradeMsg', '代號格式不正確，例如 0056。', true);
     if (!shares || !price) return msg('#tradeMsg', '請填張數或股數，以及成交價。', true);
-    if (v.side === 'sell') { const held = positions().find(p => p.code === code)?.shares || 0; if (shares > held) return msg('#tradeMsg', code + ' 目前只持有 ' + sharesText(held) + '，不能賣出更多。', true); }
+    const owner = Math.max(0, Math.floor(num(v.owner)));
+    if (v.side === 'sell') { const held = positions(owner).find(p => p.code === code)?.shares || 0; if (shares > held) return msg('#tradeMsg', ownerName(owner) + ' 的 ' + code + ' 目前只持有 ' + sharesText(held) + '，不能賣出更多。', true); }
     const { fee, tax } = tradeCosts(v);
-    data.trades.push({ id: uid(), date: v.date, side: v.side, code, shares, price, fee, tax });
+    data.trades.push({ id: uid(), owner, date: v.date, side: v.side, code, shares, price, fee, tax });
     save(); const f = event.target; ['lots', 'odd', 'price', 'feeAmt', 'taxAmt'].forEach(n => { f[n].value = ''; });
-    msg('#tradeMsg', '已新增 ' + (v.side === 'sell' ? '賣出 ' : '買進 ') + code + ' ' + sharesText(shares) + '。'); renderLedger();
+    msg('#tradeMsg', '已新增 ' + (people().length > 1 ? ownerName(owner) + ' ' : '') + (v.side === 'sell' ? '賣出 ' : '買進 ') + code + ' ' + sharesText(shares) + '。'); renderLedger();
   });
   $('#divAdd').addEventListener('submit', event => {
     event.preventDefault(); const v = formValues(event.target), code = pickedCode(v), amount = num(v.amount);
     if (!codePattern.test(code)) return msg('#divMsg', '代號格式不正確，例如 0056。', true);
     if (!amount) return msg('#divMsg', '請填配息總額。', true);
-    data.dividends.push({ id: uid(), date: v.date, code, amount, premium: v.premium === '' ? autoPremium(amount) : num(v.premium), fee: v.fee === '' ? wireFee : num(v.fee) });
+    data.dividends.push({ id: uid(), owner: Math.max(0, Math.floor(num(v.owner))), date: v.date, code, amount, premium: v.premium === '' ? autoPremium(amount) : num(v.premium), fee: v.fee === '' ? wireFee : num(v.fee) });
     save(); event.target.amount.value = ''; event.target.premium.value = '';
     msg('#divMsg', '已新增 ' + code + ' 配息 ' + money(amount) + '。'); renderLedger();
   });
@@ -273,7 +310,7 @@
       const date = row.querySelector('[name="date"]').value, amount = num(row.querySelector('[name="amount"]').value), premiumText = row.querySelector('[name="premium"]').value, feeText = row.querySelector('[name="fee"]').value;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !amount) return msg('#divMsg', '請填日期與配息總額。', true);
       // 改過的自動紀錄不再被自動覆蓋；改日期時也記住原本那筆，避免又自動補一筆。
-      if (x.auto && date !== x.date) data.dismissed = [...(data.dismissed || []), x.code + '|' + x.date];
+      if (x.auto && date !== x.date) data.dismissed = [...(data.dismissed || []), dismissKey(x)];
       Object.assign(x, { date, amount, premium: premiumText === '' ? autoPremium(amount) : num(premiumText), fee: feeText === '' ? wireFee : num(feeText), edited: x.auto ? true : x.edited });
       editingDiv = null; save(); msg('#divMsg', '已更新 ' + x.code + ' ' + date + ' 的配息。'); renderLedger(); return;
     }
@@ -282,7 +319,7 @@
     if (!confirm('確定刪除這筆紀錄？')) return;
     const gone = data[list].find(x => x.id === id);
     // 刪掉自動新增的配息後記住它，之後不會再自動補回來。
-    if (gone?.auto) data.dismissed = [...(data.dismissed || []), gone.code + '|' + gone.date];
+    if (gone?.auto) data.dismissed = [...(data.dismissed || []), dismissKey(gone)];
     data[list] = data[list].filter(x => x.id !== id); save(); renderLedger();
   });
 
@@ -354,12 +391,17 @@
       const payouts = marketRecords[code]?.payouts; if (!Array.isArray(payouts)) return;
       payouts.forEach(p => {
         const date = p.payDate || p.exDate; if (!date || !p.exDate || date > now || !(p.amount > 0)) return;
-        if (dismissed.has(code + '|' + date) || data.dividends.some(x => x.code === code && x.date === date)) return;
-        const shares = data.trades.filter(t => t.code === code && t.date < p.exDate).reduce((a, t) => a + (t.side === 'sell' ? -1 : 1) * num(t.shares), 0);
-        if (shares <= 0) return;
-        const amount = Math.round(shares * p.amount);
-        data.dividends.push({ id: uid(), date, code, amount, premium: autoPremium(amount), fee: wireFee, auto: true, exDate: p.exDate, perUnit: p.amount, shares });
-        added.push(code + ' ' + date.slice(5).replace('-', '/'));
+        // 每個持有人分開計算（補充保費也以每人每筆判斷）；舊的刪除紀錄（沒有人別）視為第 1 人。
+        [...new Set(data.trades.filter(t => t.code === code).map(ownerOf))].forEach(owner => {
+          const key = { code, date, owner };
+          if (dismissed.has(dismissKey(key)) || (owner === 0 && dismissed.has(code + '|' + date))) return;
+          if (data.dividends.some(x => x.code === code && x.date === date && ownerOf(x) === owner)) return;
+          const shares = data.trades.filter(t => t.code === code && ownerOf(t) === owner && t.date < p.exDate).reduce((a, t) => a + (t.side === 'sell' ? -1 : 1) * num(t.shares), 0);
+          if (shares <= 0) return;
+          const amount = Math.round(shares * p.amount);
+          data.dividends.push({ id: uid(), owner, date, code, amount, premium: autoPremium(amount), fee: wireFee, auto: true, exDate: p.exDate, perUnit: p.amount, shares });
+          added.push((people().length > 1 ? ownerName(owner) + ' ' : '') + code + ' ' + date.slice(5).replace('-', '/'));
+        });
       });
     });
     if (added.length) { save(); msg('#divMsg', '已自動新增 ' + added.length + ' 筆配息：' + added.join('、') + '。金額以除息前持股估算，已扣匯費 10 元，請對照存摺修改。'); }
@@ -372,29 +414,30 @@
     $('#loanBrief').textContent = s
       ? num(data.loan.amount) + ' 萬・' + s.rate + '%・' + num(data.loan.years) + ' 年・' + data.loan.date.replace(/-/g, '/') + ' 撥款' + (data.rates.length ? '・利率變動 ' + data.rates.length + ' 筆' : '')
       : '尚未填寫';
-    const divYear = data.dividends.filter(x => x.date?.startsWith(year)), divNet = divYear.reduce((a, x) => a + netOf(x), 0);
+    const divYear = data.dividends.filter(x => mine(x) && x.date?.startsWith(year)), divNet = divYear.reduce((a, x) => a + netOf(x), 0);
     $('#ledgerSummary').innerHTML =
       '<div class="metric good"><div class="label">剩餘本金</div><div class="value">' + (s ? money(s.balance) : '—') + '</div><div class="delta">' + (s ? '已繳 ' + s.paid + '／' + s.n + ' 期・利率 ' + s.rate + '%' : '尚未填寫貸款') + '</div></div>'
       + '<div class="metric"><div class="label">下期月付</div><div class="value">' + (s?.next ? money(s.next.pay) : '—') + '</div><div class="delta">' + (s?.next ? s.next.date + ' 扣款' : s ? '已繳清' : '—') + '</div></div>'
-      + '<div class="metric"><div class="label">持股市值</div><div class="value">' + money(value) + '</div><div class="delta">未實現 ' + signed(unreal) + '</div></div>'
+      + '<div class="metric"><div class="label">持股市值' + (viewOwner === 'all' ? '' : '・' + escapeHTML(ownerName(viewOwner))) + '</div><div class="value">' + money(value) + '</div><div class="delta">未實現 ' + signed(unreal) + '</div></div>'
       + '<div class="metric"><div class="label">' + year + ' 年配息（扣補充保費）</div><div class="value">' + money(divNet) + '</div><div class="delta">' + divYear.length + ' 筆・利息 ' + (s ? money(s.interestByYear[year] || 0) : '—') + '</div></div>';
     $('#rateList').innerHTML = rows([...data.rates].sort(byDate), r =>
       '<div class="ledger-row"><span>' + escapeHTML(r.date) + ' 起</span><strong>' + r.rate + '%</strong><button type="button" class="row-del" data-del="rates:' + r.id + '" aria-label="刪除">×</button></div>');
     $('#posTable').innerHTML = pos.filter(p => p.shares || p.realized || p.div).length
       ? '<tr><th>標的</th><th>持有</th><th>平均成本</th><th>市值</th><th>未實現</th><th>累計配息</th></tr>' + pos.filter(p => p.shares || p.realized || p.div).map(p =>
-        '<tr><td>' + p.code + '<small>' + escapeHTML(nameOf(p.code)) + '</small></td><td>' + sharesText(p.shares) + '</td><td>' + (p.shares ? (p.cost / p.shares).toFixed(2) : '—') + '</td><td>' + (p.price ? money(p.value) : '無收盤價') + '</td><td class="' + (p.unrealized >= 0 ? 'up' : 'down') + '">' + signed(p.unrealized) + (p.realized ? '<small>已實現 ' + signed(p.realized) + '</small>' : '') + '</td><td>' + money(p.div) + '</td></tr>').join('')
+        '<tr><td>' + p.code + '<small>' + escapeHTML(nameOf(p.code)) + '</small></td><td>' + sharesText(p.shares) + (viewOwner === 'all' && people().length > 1 ? '<small>' + Object.entries(p.byOwner).filter(([, n]) => n > 0).map(([o, n]) => escapeHTML(ownerName(+o)) + ' ' + sharesText(n)).join('<br>') + '</small>' : '') + '</td><td>' + (p.shares ? (p.cost / p.shares).toFixed(2) : '—') + '</td><td>' + (p.price ? money(p.value) : '無收盤價') + '</td><td class="' + (p.unrealized >= 0 ? 'up' : 'down') + '">' + signed(p.unrealized) + (p.realized ? '<small>已實現 ' + signed(p.realized) + '</small>' : '') + '</td><td>' + money(p.div) + '</td></tr>').join('')
       : '<tr><td class="sub">新增買進紀錄後，這裡會自動顯示持股。</td></tr>';
-    $('#tradeList').innerHTML = rows([...data.trades].sort(byDate).reverse(), t =>
-      '<div class="ledger-row"><span>' + escapeHTML(t.date) + '</span><span class="' + (t.side === 'sell' ? 'down' : 'up') + '">' + (t.side === 'sell' ? '賣' : '買') + '</span><strong>' + escapeHTML(t.code) + '</strong><span>' + sharesText(num(t.shares)) + ' @' + num(t.price) + '</span><span>費 ' + num(t.fee) + (t.side === 'sell' ? '・稅 ' + num(t.tax) : '') + '</span><button type="button" class="row-del" data-del="trades:' + t.id + '" aria-label="刪除">×</button></div>');
+    const tag = x => (people().length > 1 && viewOwner === 'all' ? '<span class="owner-tag">' + escapeHTML(ownerName(ownerOf(x))) + '</span>' : '');
+    $('#tradeList').innerHTML = rows([...data.trades].filter(mine).sort(byDate).reverse(), t =>
+      '<div class="ledger-row"><span>' + escapeHTML(t.date) + '</span>' + tag(t) + '<span class="' + (t.side === 'sell' ? 'down' : 'up') + '">' + (t.side === 'sell' ? '賣' : '買') + '</span><strong>' + escapeHTML(t.code) + '</strong><span>' + sharesText(num(t.shares)) + ' @' + num(t.price) + '</span><span>費 ' + num(t.fee) + (t.side === 'sell' ? '・稅 ' + num(t.tax) : '') + '</span><button type="button" class="row-del" data-del="trades:' + t.id + '" aria-label="刪除">×</button></div>');
     const restore = $('#restoreAuto'), dn = (data.dismissed || []).length;
     restore.hidden = !dn || data.prefs?.autoDiv === false; restore.textContent = '恢復已刪除的自動配息（' + dn + ' 筆）';
-    $('#divList').innerHTML = rows([...data.dividends].sort(byDate).reverse(), x => x.id === editingDiv
+    $('#divList').innerHTML = rows([...data.dividends].filter(mine).sort(byDate).reverse(), x => x.id === editingDiv
       ? '<div class="ledger-row div-edit"><input type="date" name="date" value="' + escapeHTML(x.date) + '" aria-label="入帳日"><strong>' + escapeHTML(x.code) + '</strong>'
         + '<label>總額 <input type="number" inputmode="numeric" min="0" step="1" name="amount" value="' + num(x.amount) + '"></label>'
         + '<label>保費 <input type="number" inputmode="numeric" min="0" step="1" name="premium" value="' + num(x.premium) + '" placeholder="自動"></label>'
         + '<label>匯費 <input type="number" inputmode="numeric" min="0" step="1" name="fee" value="' + feeOf(x) + '" placeholder="10"></label>'
         + '<button type="button" class="allocation-preset" data-save="' + x.id + '">儲存</button><button type="button" class="link-btn" data-cancel>取消</button></div>'
-      : '<div class="ledger-row"><span>' + escapeHTML(x.date) + '</span><strong>' + escapeHTML(x.code) + '</strong>'
+      : '<div class="ledger-row"><span>' + escapeHTML(x.date) + '</span>' + tag(x) + '<strong>' + escapeHTML(x.code) + '</strong>'
         + (x.auto ? '<span class="auto-tag" title="除息日 ' + escapeHTML(x.exDate || '') + '・' + num(x.shares) + ' 股 × ' + num(x.perUnit) + ' 元">' + (x.edited ? '自動・已改' : '自動') + '</span>' : '')
         + '<span>' + money(num(x.amount)) + '</span><span>保費 ' + num(x.premium) + '</span><span>匯費 ' + feeOf(x) + '</span><span>入帳 ' + money(netOf(x)) + '</span>'
         + '<button type="button" class="link-btn row-edit" data-edit="' + x.id + '">編輯</button><button type="button" class="row-del" data-del="dividends:' + x.id + '" aria-label="刪除">×</button></div>');
