@@ -16,6 +16,7 @@
     pin.setAttribute('aria-pressed', String(on));
     pin.textContent = on ? '★ 開啟時顯示此頁' : '☆ 設為開啟頁';
     if (page === 'ledger') renderLedger();
+    if (page === 'calc' && typeof calc === 'function') calc(); // 記帳的持股變了，卡片的補充保費判斷要跟著更新
     if (page === 'insight' && typeof renderInsight === 'function') renderInsight();
   }
   document.querySelector('.tabs').addEventListener('click', event => {
