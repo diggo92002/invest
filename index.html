@@ -169,6 +169,8 @@
     .cons-on .summary .metric.good{background:#5b4a1f}.cons-on #consToggle button[aria-pressed="true"]{background:#a2681f}
     .stock .yield-input.cons{color:#a2681f;background:#fbf3e6;border-color:#e6cfa8;cursor:not-allowed}
     .price-note>b{display:block;margin-top:10px}.price-note>b:first-child{margin-top:0}.price-note>small{display:block;margin-top:2px}.price-note>small.over{color:#d93025}
+    /* 手機（觸控）：輸入框字級小於 16px 時 iPhone 會在點選時自動放大、打完不縮回，所以一律用 16px */
+    @media (pointer:coarse){input,select,textarea{font-size:16px!important}}
     .room-line{grid-column:1/-1;font-size:12px;font-weight:700;color:var(--green)}.room-line.full{color:#a2681f}
     .yield-actual{display:block;text-align:right;font-size:11px;color:var(--muted);margin-top:2px}
     .shell .over{color:#d93025}.stock-meta .next-pay.over{color:#d93025}
