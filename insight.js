@@ -33,7 +33,7 @@ function insightProject(c, y, years, { mode = 'invest', growth = 0, capValue = I
     }
     const net = H * y / 12 * netYear;
     let pay = 0;
-    if (B > 0.5) { const i = Math.max(0, B - c.reserve) * c.rate; pay = Math.min(c.pay, B + i); B -= pay - i; }
+    if (B > 0.5) { const i = Math.max(0, B - c.reserve) * c.rate; pay = m <= (c.grace || 0) ? i : Math.min(c.pay, B + i); B -= pay - i; } // 寬限期內只繳利息
     const surplus = net - pay;
     if (mode === 'prepay' && B > 0.5 && surplus > 0) B -= Math.min(B, surplus); else H += surplus;
     if (paidOff === null && B <= 0.5) paidOff = Math.ceil(m / 12);

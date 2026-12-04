@@ -70,6 +70,20 @@
     return Math.min(combined, dividends * 0.28);
   }
 
+  // 可買股數（含買進手續費 0.1425%，最低 20 元）：股數 × 股價 ＋ 手續費 ≤ 預算。
+  function buyShares(budget, price, feeRate = 0.001425, minFee = 20) {
+    if (!(price > 0) || !(budget > 0)) return 0;
+    let n = Math.floor(Number((budget / (price * (1 + feeRate))).toPrecision(15)));
+    if (n > 0 && n * price * feeRate < minFee) n = Math.floor(Number(((budget - minFee) / price).toPrecision(15)));
+    return Math.max(0, n);
+  }
+  // 房貸月付金：寬限期 graceMonths 個月只繳利息，之後在剩下的期數本息平均攤還。
+  function loanPayments(principal, monthlyRate, n, graceMonths = 0) {
+    const g = Math.max(0, Math.min(Math.round(graceMonths), n - 1)), left = n - g;
+    const pay = monthlyRate ? principal * monthlyRate / (1 - Math.pow(1 + monthlyRate, -left)) : principal / left;
+    return { grace: g, gracePay: principal * monthlyRate, pay };
+  }
+
   root.CashflowCore = { premiumRate, premiumThreshold, premiumCap, premiumOf, capShares, evenShares, zoneOf,
-    staleLag, allocateReinvest, taxBrackets, incomeTax, otherNetIncome, dividendTax };
+    staleLag, allocateReinvest, taxBrackets, incomeTax, otherNetIncome, dividendTax, buyShares, loanPayments };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -83,3 +83,23 @@ test('所得稅：級距、所得淨額、合併與分開計稅取低', () => {
   assert.ok(C.dividendTax(100000, 0) < 0);                     // 所得低時 8.5% 抵減可退稅
   assert.ok(C.dividendTax(5000000, 5000000) <= 5000000 * 0.28); // 高所得時分開計稅封頂
 });
+
+test('可買股數含手續費（0.1425%，最低 20 元）', () => {
+  const n = C.buyShares(1000000, 50);
+  assert.ok(n * 50 * 1.001425 <= 1000000 && (n + 1) * 50 * 1.001425 > 1000000);
+  assert.equal(C.buyShares(10000, 50), 199);                  // 手續費 14 元不到 20，以 20 元計：(10000−20)/50
+  assert.equal(C.buyShares(0, 50), 0);
+  assert.equal(C.buyShares(1000, 0), 0);
+});
+
+test('寬限期：先只繳利息，之後在剩下期數攤還', () => {
+  const r = 0.024 / 12, P = 7000000;
+  const none = C.loanPayments(P, r, 360);
+  assert.equal(none.grace, 0);
+  assert.ok(Math.abs(none.pay - P * r / (1 - Math.pow(1 + r, -360))) < 1e-6);
+  const g = C.loanPayments(P, r, 360, 36);
+  assert.equal(g.gracePay, P * r);
+  assert.ok(Math.abs(g.pay - P * r / (1 - Math.pow(1 + r, -324))) < 1e-6);
+  assert.ok(g.pay > none.pay);                                // 寬限期後月付金變高
+  assert.equal(C.loanPayments(P, 0, 120, 12).pay, P / 108);   // 零利率
+});
