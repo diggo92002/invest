@@ -4,3 +4,5 @@ Thumbs.db
 .vscode/
 .openai/
 *.log
+.claude/settings.local.json
+.claude/.last-preview
