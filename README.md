@@ -26,7 +26,7 @@
 
 超過 3 分鐘沒有操作（電腦與手機皆同，切到其他分頁或 App 的時間也算），會嘗試關閉分頁；瀏覽器不允許關閉時，整頁改為「已自動關閉」畫面，不顯示任何金額，按「重新開啟」恢復。設定保存在瀏覽器，不會遺失。時間可在 `index.html` 的 `idleLimit` 調整。
 
-驗證：`node --test market-data.test.mjs`。
+驗證：`node --test calc-core.test.mjs market-data.test.mjs`（補充保費、上限股數、所得稅、資料過期、再投入分配等計算在 `calc-core.js`，網頁與測試共用）。
 
 ## GitHub Pages
 
