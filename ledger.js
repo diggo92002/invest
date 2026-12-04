@@ -146,6 +146,11 @@
       </article>
       <article class="card"><div class="section-head"><div><h2>備份</h2><p class="sub">資料只存在這個瀏覽器。手機和電腦不會同步，清除瀏覽器資料會消失；請定期匯出備份，換裝置時再匯入。</p></div></div>
         <div class="toolbar"><button type="button" class="allocation-preset" id="exportData">匯出備份檔</button><label class="allocation-preset ghost import-btn">匯入備份檔<input type="file" id="importData" accept="application/json,.json" hidden></label></div>
+        <details class="backup-text" id="backupText"><summary>用文字複製／貼上</summary>
+          <p class="sub">打開時會放入目前的備份文字，可全選複製後貼到記事本、LINE 或另一台裝置；要還原時，把備份文字貼進框內再按「匯入框內文字」。</p>
+          <textarea id="backupArea" rows="6" spellcheck="false" autocomplete="off" aria-label="備份文字"></textarea>
+          <div class="toolbar"><button type="button" class="allocation-preset" id="copyBackup">複製</button><button type="button" class="allocation-preset ghost" id="refreshBackup">重新產生</button><button type="button" class="allocation-preset" id="pasteImport">匯入框內文字</button></div>
+        </details>
         <p class="sub ledger-msg" id="backupMsg" role="status" aria-live="polite"></p>
       </article>
     </div>`;
@@ -201,24 +206,45 @@
   });
 
   // 備份：匯出／匯入所有 cashflow- 開頭的資料。
-  $('#exportData').addEventListener('click', () => {
+  function backupJSON() {
     const dump = {};
     for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('cashflow-')) dump[k] = localStorage.getItem(k); }
-    const blob = new Blob([JSON.stringify({ app: 'cashflow', exportedAt: new Date().toISOString(), data: dump }, null, 1)], { type: 'application/json' });
+    return { dump, text: JSON.stringify({ app: 'cashflow', exportedAt: new Date().toISOString(), data: dump }, null, 1) };
+  }
+  function importText(text) {
+    try {
+      const parsed = JSON.parse(text);
+      const entries = Object.entries(parsed?.data || {}).filter(([k, v]) => k.startsWith('cashflow-') && typeof v === 'string');
+      if (parsed?.app !== 'cashflow' || !entries.length) throw new Error('不是這個工具的備份');
+      if (!confirm('匯入會覆蓋這個瀏覽器目前的資料（' + entries.length + ' 項），確定嗎？')) return;
+      entries.forEach(([k, v]) => localStorage.setItem(k, v));
+      location.reload();
+    } catch (error) { msg('#backupMsg', '匯入失敗：' + (error instanceof SyntaxError ? '內容不完整或格式不對' : error.message) + '。', true); }
+  }
+  const fillBackup = () => { const { dump, text } = backupJSON(); $('#backupArea').value = text; msg('#backupMsg', '已產生備份文字（' + Object.keys(dump).length + ' 項）。'); };
+  $('#backupText').addEventListener('toggle', event => { if (event.target.open) fillBackup(); });
+  $('#refreshBackup').addEventListener('click', fillBackup);
+  $('#copyBackup').addEventListener('click', async () => {
+    const area = $('#backupArea'); if (!area.value) fillBackup();
+    try { await navigator.clipboard.writeText(area.value); }
+    catch { area.select(); document.execCommand('copy'); }
+    msg('#backupMsg', '已複製備份文字，可貼到記事本或另一台裝置。');
+  });
+  $('#pasteImport').addEventListener('click', () => {
+    const text = $('#backupArea').value.trim();
+    if (!text) return msg('#backupMsg', '請先把備份文字貼進框內。', true);
+    importText(text);
+  });
+  $('#exportData').addEventListener('click', () => {
+    const { dump, text } = backupJSON();
+    const blob = new Blob([text], { type: 'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cashflow-backup-' + today().replace(/-/g, '') + '.json';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     msg('#backupMsg', '已匯出 ' + Object.keys(dump).length + ' 項資料。');
   });
   $('#importData').addEventListener('change', async event => {
     const file = event.target.files[0]; event.target.value = ''; if (!file) return;
-    try {
-      const parsed = JSON.parse(await file.text());
-      const entries = Object.entries(parsed?.data || {}).filter(([k, v]) => k.startsWith('cashflow-') && typeof v === 'string');
-      if (parsed?.app !== 'cashflow' || !entries.length) throw new Error('不是這個工具的備份檔');
-      if (!confirm('匯入會覆蓋這個瀏覽器目前的資料（' + entries.length + ' 項），確定嗎？')) return;
-      entries.forEach(([k, v]) => localStorage.setItem(k, v));
-      location.reload();
-    } catch (error) { msg('#backupMsg', '匯入失敗：' + error.message + '。', true); }
+    importText(await file.text());
   });
 
   function msg(sel, text, error = false) { const n = $(sel); n.textContent = text; n.classList.toggle('error', error); }
