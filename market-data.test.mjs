@@ -203,3 +203,13 @@ test('ETF dividends accept the newer {status: "ok"} response format', async () =
   }).update(['0056'], {'0056': 4});
   assert.equal(records['0056'].yield, .1);
 });
+test('ETF records keep each actual distribution with its payment date', async () => {
+  const payFields = [...fields, '收益分配發放日'];
+  const {records} = await setup(url => url.includes('etfDiv') ? {stat: 'OK', fields: payFields, data: [
+    ['0056', '115年01月15日', '0.8', '115年02月10日'], ['0056', '115年04月15日', '1.2', '115年05月12日'],
+    ['0056', '115年07月15日', '0.9', '115年08月11日'], ['0056', '115年10月15日', '1.1', '115年11月10日']
+  ]} : fixtures(url)).update(['0056'], {'0056': 4});
+  assert.deepEqual(JSON.parse(JSON.stringify(records['0056'].payouts.map(p => [p.payDate, p.amount]))),
+    [['2026-02-10', .8], ['2026-05-12', 1.2], ['2026-08-11', .9], ['2026-11-10', 1.1]]);
+  assert.ok(Math.abs(records['0056'].yield - .1) < 1e-12);
+});

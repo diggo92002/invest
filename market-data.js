@@ -113,11 +113,12 @@ window.CashflowMarket = (() => {
     const codeIndex = fields.findIndex(field => /證券代號/.test(field));
     const dateIndex = fields.findIndex(field => /除息交易日/.test(field));
     const amountIndex = fields.findIndex(field => /收益分配金額/.test(field));
+    const payIndex = fields.findIndex(field => /收益分配發放日/.test(field)); // Optional.
     if (!dividendsOK(dividends) || !Array.isArray(dividends.data) || [codeIndex, dateIndex, amountIndex].some(index => index < 0)) throw new Error('Unexpected dividend data');
     const byCode = new Map();
     for (const row of dividends.data) {
       const list = byCode.get(row[codeIndex]) || [];
-      list.push({exDate: date(row[dateIndex]), amount: number(row[amountIndex])});
+      list.push({exDate: date(row[dateIndex]), payDate: payIndex < 0 ? null : date(row[payIndex]), amount: number(row[amountIndex])});
       byCode.set(row[codeIndex], list);
     }
     for (const price of prices) {
@@ -141,7 +142,9 @@ window.CashflowMarket = (() => {
       if (used.some(row => !Number.isFinite(row.amount))) { warn(code + ' 配息金額缺漏'); continue; }
       const annual = used.reduce((sum, row) => sum + row.amount, 0);
       const record = {yield: annual / close, price: close, priceDate, date: priceDate, name: cleanName(price.Name),
-        method: known ? '最近 ' + expected + ' 次除息金額／收盤價' : '近一年除息金額／收盤價（配息頻率未知）'};
+        method: known ? '最近 ' + expected + ' 次除息金額／收盤價' : '近一年除息金額／收盤價（配息頻率未知）',
+        // Each distribution per unit, oldest first, so the page can size every payout on its own.
+        payouts: used.map(({exDate, payDate, amount}) => ({exDate, payDate, amount})).reverse()};
       if (valid(record)) records[code] = record;
       else warn(code + ' 計算結果超出合理範圍，未採用');
     }
