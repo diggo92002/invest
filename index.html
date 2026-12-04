@@ -173,6 +173,7 @@
     .price-note>b{display:block;margin-top:10px}.price-note>b:first-child{margin-top:0}.price-note>small{display:block;margin-top:2px}.price-note>small.over{color:#d93025}
     /* 手機（觸控）：輸入框字級小於 16px 時 iPhone 會在點選時自動放大、打完不縮回，所以一律用 16px */
     @media (pointer:coarse){input,select,textarea{font-size:16px!important}}
+    input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
     .stale-warn{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#fff4d6;color:#7a5200;font-size:13px;font-weight:700;line-height:1.6}.reinvest-field{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:14px;font-weight:700}.reinvest-field input{width:140px;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:15px}#reinvestOut{border-top:0;padding:0;font-size:12px}#reinvestOut>b{display:block;margin-top:10px}#reinvestOut .plan-row{grid-template-columns:1.3fr .9fr 1.5fr}#reinvestOut small{display:block;margin-top:4px}#reinvestOut small.over{color:#a2681f}
     .room-line{grid-column:1/-1;font-size:12px;font-weight:700;color:var(--green)}.room-line.full{color:#a2681f}
     .yield-actual{display:block;text-align:right;font-size:11px;color:var(--muted);margin-top:2px}
@@ -685,6 +686,8 @@
     $('#holders').value=holders;
     {const r=$('#reinvestAmt'); try{const v=localStorage.getItem(reinvestKey); if(v&&Number(v)>0) r.value=v;}catch{}
      r.addEventListener('input',()=>{try{localStorage.setItem(reinvestKey,r.value);}catch{} renderReinvest();});}
+    // 數字欄位：滑鼠滾輪不改數字（改成捲動頁面），所有頁面的數字欄都適用。
+    document.addEventListener('wheel',e=>{const t=e.target; if(t instanceof HTMLInputElement&&t.type==='number'&&document.activeElement===t) t.blur();},{passive:true,capture:true});
     $('#holders').addEventListener('input',event=>{const v=Number(event.target.value); if(!Number.isInteger(v)||v<1||v>10) return; holders=v; try{localStorage.setItem(holdersKey,String(v));}catch{} calc();});
     $('#flowGrossToggle').addEventListener('click',event=>{const b=event.target.closest('button[data-gross]'); if(!b) return; flowGross=b.dataset.gross==='1'; try{localStorage.setItem(flowGrossKey,flowGross?'1':'0');}catch{} renderFlow();});
     $('#flowToggle').addEventListener('click',event=>{const b=event.target.closest('button[data-view]'); if(!b||b.dataset.view===flowView) return; flowView=b.dataset.view; try{localStorage.setItem(flowKey,flowView);}catch{} renderFlow();});
