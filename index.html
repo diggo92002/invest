@@ -174,7 +174,7 @@
     /* 手機（觸控）：輸入框字級小於 16px 時 iPhone 會在點選時自動放大、打完不縮回，所以一律用 16px */
     @media (pointer:coarse){input,select,textarea{font-size:16px!important}}
     input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
-    .stock.idle .stock-pay,.stock.idle .room-line,.stock.idle .buy-quantity{display:none!important}.stale-warn.ex-warn{background:#fdeceb;color:#a3261d}.ex-warn div+div{margin-top:4px}.est-mode{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--muted)}.est-mode select{border:1px solid var(--line);border-radius:8px;padding:3px 4px;background:#fff;color:var(--ink);font-size:12px}#reinvestMode{margin-top:8px}.stale-warn{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#fff4d6;color:#7a5200;font-size:13px;font-weight:700;line-height:1.6}.reinvest-field{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:14px;font-weight:700}.reinvest-field input{width:140px;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:15px}#reinvestOut{border-top:0;padding:0;font-size:12px}#reinvestOut>b{display:block;margin-top:10px}#reinvestOut .plan-row{grid-template-columns:1.3fr .9fr 1.5fr}#reinvestOut small{display:block;margin-top:4px}#reinvestOut small.over{color:#a2681f}
+    .stock.idle .stock-pay,.stock.idle .room-line,.stock.idle .buy-quantity{display:none!important}.stale-warn.ex-warn{background:#fdeceb;color:#a3261d}.ex-warn div+div{margin-top:4px}.est-mode{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--muted)}.est-mode select{border:1px solid var(--line);border-radius:8px;padding:3px 4px;background:#fff;color:var(--ink);font-size:12px}#reinvestMode{margin-top:8px}.backup-remind{margin:0 0 10px;padding:8px 12px;border-radius:12px;background:var(--mint);color:var(--green);font-size:13px;font-weight:700}.backup-remind.late{background:#fdeceb;color:#a3261d}.backup-remind .link-btn{margin-left:6px}#taxYears{margin:6px 0}.stale-warn{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#fff4d6;color:#7a5200;font-size:13px;font-weight:700;line-height:1.6}.reinvest-field{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:14px;font-weight:700}.reinvest-field input{width:140px;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:15px}#reinvestOut{border-top:0;padding:0;font-size:12px}#reinvestOut>b{display:block;margin-top:10px}#reinvestOut .plan-row{grid-template-columns:1.3fr .9fr 1.5fr}#reinvestOut small{display:block;margin-top:4px}#reinvestOut small.over{color:#a2681f}
     .room-line{grid-column:1/-1;font-size:12px;font-weight:700;color:var(--green)}.room-line.full{color:#a2681f}
     .yield-actual{display:block;text-align:right;font-size:11px;color:var(--muted);margin-top:2px}
     .shell .over{color:#d93025}.stock-meta .next-pay.over{color:#d93025}
@@ -596,6 +596,8 @@
       // 給「分析」分頁使用的本次試算結果。
       window.lastCalc={principal,reserve,invest,pay,rate,n,weighted,divGross,fees,tax,annual};
       if(typeof renderInsight==='function'&&!$('#page-insight').hidden) renderInsight();
+      // 記帳頁開著時，股價、配息資料更新後跟著重畫（市值、離全年上限、自動配息）。
+      if(typeof window.renderLedger==='function'&&!$('#page-ledger').hidden) window.renderLedger();
     }
     // 摘要卡片（預估每月配息、每月現金流餘額、年度配息總額）：跟著圖表的「已扣／不扣」切換。
     function renderSummary(q,pay){
