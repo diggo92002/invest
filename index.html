@@ -308,15 +308,20 @@
     function updatePurchaseQuantities(principal){
       const byCode=Object.fromEntries(allStocks().map(s=>[s.code,s])), split=[], nextDates=[];
       const hold=ledgerHoldings(), exWarns=[]; capMap={}; capHold=hold;
+      // 分攤分頁有設定分法時，每人分到的錢不同：每人各自算股數，判斷以持股最多的人為準。
+      const sp=splitPlan(Math.max(0,principal)), pName=o=>hold.name(o);
       document.querySelectorAll('#stocks .stock').forEach(card=>{
         const code=card.dataset.code, record=closingPrices[code]||marketRecords[code];
         const price=record?.price>0?record.price:null;
         const budget=Math.max(0,principal)*(allocation[code]||0)/100;
         card.querySelector('.price-value').textContent=price?price.toLocaleString('zh-TW',{maximumFractionDigits:4}):'—';
         // 可買股數已扣手續費（每人各自買：0.1425%，最低 20 元）。
-        const shares=planShares(budget,price);
-        const each=shares===null?null:shares/holders, rest=0;
-        card.querySelector('.buy-quantity').textContent=shares===null?'可買：尚無收盤價':'可買 '+lotText(shares)+(holders>1?'・每人 '+lotText(each):'');
+        const perSh=sp&&price?sp.w.map(w=>CashflowCore.buyShares(budget*w,price)):null; // 照分攤分法：每人股數
+        const shares=perSh?perSh.reduce((a,b)=>a+b,0):planShares(budget,price);
+        const topO=perSh?perSh.indexOf(Math.max(...perSh)):0;
+        const each=shares===null?null:perSh?perSh[topO]:shares/holders, rest=0;
+        card.querySelector('.buy-quantity').textContent=shares===null?'可買：尚無收盤價':'可買 '+lotText(shares)
+          +(perSh?'・'+perSh.map((n,o)=>pName(o)+' '+lotText(n)).join('・'):holders>1?'・每人 '+lotText(each):'');
         card.querySelector('.buy-quantity').title='已扣買進手續費（0.1425%，最低 20 元'+(holders>1?'，每人各自計算':'')+'）';
         if(shares!==null&&shares>0) split.push({code,name:byCode[code]?.name||'',each,rest,price});
         const actual=byCode[code]&&payoutsOf(byCode[code]);
@@ -327,8 +332,11 @@
         // 最近一次實際配息是哪一天發的（用來說明上限依據）。
         const lastPay=actual?actual[actual.length-1]:null, lastWhen=lastPay?'（'+ymd(lastPay.payDate||lastPay.exDate)+' 發放）':'';
         const over=x=>x.gross!=null&&overThreshold(x.gross);
-        const amt=x=>x.net==null?'—':money(x.net);
-        const per=x=>holders>1&&x.gross!=null?'每人 '+money(x.gross/holders):'';
+        // 扣補充保費後的合計：照分攤分法時每人每筆分開判斷
+        const amt=x=>x.net==null?'—':money(perSh&&x.gross!=null&&shares?perSh.reduce((a,n)=>{const g=x.gross*n/shares;return a+g-CashflowCore.premiumOf(g,1);},0):x.net);
+        // 一期裡「每人」拿多少：照分攤分法時是持股最多的那個人
+        const perOf=x=>x.gross==null||!shares?null:perSh?x.gross*perSh[topO]/shares:x.gross/holders;
+        const per=x=>holders>1&&x.gross!=null?(perSh?pName(topO):'每人')+' '+money(perOf(x)):'';
         // 卡片只放三件事：可買多少、下次哪天發多少、會不會被扣補充保費；其餘收進「明細」。
         // 公告配息：最近一筆已公告（還沒發放）的每單位金額；只有推估時顯示「—」。
         const ann=plan.find(x=>x.announced&&Number.isFinite(x.amount));
@@ -337,7 +345,7 @@
         divValue.title=ann?'除息 '+(ann.exDate?ymd(ann.exDate):'—')+'・'+(ann.date?ymd(ann.date):'—')+' 發放':'還沒公告，下方金額為推估';
         const nextPay=card.querySelector('.next-pay');
         nextPay.textContent=plan.length?'下次 '+(plan[0].exDate?'除息 '+ymd(plan[0].exDate)+'・':'')+payDay(plan[0])+' '+amt(plan[0])+(per(plan[0])?'（'+per(plan[0])+'）':''):'';
-        nextPay.classList.toggle('over',!!plan.length&&over(plan[0]));
+        nextPay.classList.toggle('over',!!plan.length&&(perSh?perOf(plan[0])>=premiumThreshold:over(plan[0])));
         // 淡黃色看「下一個除息日」（要在除息日前持有才領得到）；已除息、還沒發放的那期不算。
         {const t=taipeiToday(), pad=n=>String(n).padStart(2,'0');
          // 沒有除息資料（只知道約幾月發）：假設除息在發放前一個月的 15 日。
@@ -356,7 +364,7 @@
         const act=hold.held(code), useAct=act.length>0;
         const top1=useAct?act.reduce((m,a)=>a.shares>m.shares?a:m):null;
         const judge=useAct?top1.shares:each;
-        const who=useAct?'實際持股・'+hold.name(top1.o)+(act.length>1?'（最多）':''):'每人';
+        const who=useAct?'實際持股・'+hold.name(top1.o)+(act.length>1?'（最多）':''):perSh?pName(topO):'每人';
         const capOver=capShares!==null&&judge!==null&&judge>capShares;
         // 三種狀態：不會扣／虧損區（剛好超過一點，扣的比多領的多）／會扣但持有仍划算。
         // 打平點：扣完 2.11% 後的實拿 ＝ 壓在上限以下能領的最多金額（約扣費前 20,431 元）。
@@ -364,12 +372,16 @@
         const capZone=!capOver?'good':judge<evenShares?'loss':'worth';
         const capGain=capOver?Math.round(judge*basePer*(1-premiumRate)-capShares*basePer):0;
         // 每人這一期的股息（扣費前，與「下次」那行的每人金額相同）與補充保費；實際持股時用該人股數 × 每單位。
-        const pp=useAct?judge*basePer:nx?nx.gross/holders:(each||0)*basePer, ppFee=capOver?pp*premiumRate:0;
+        const pp=useAct?judge*basePer:nx?perOf(nx):(each||0)*basePer, ppFee=capOver?pp*premiumRate:0;
+        // 照分攤分法時，補一句其他人的狀況
+        const othersNote=!useAct&&perSh&&capShares!==null&&perSh.length>1?(()=>{const o2=perSh.map((n,o)=>({o,n})).filter(x=>x.o!==topO);
+          const bad=o2.filter(x=>x.n>capShares);return bad.length?'；'+bad.map(x=>pName(x.o)).join('、')+' 也會扣':'；其他人不會扣';})():'';
         const status=card.querySelector('.pay-status');
         status.className='pay-status'+(capShares===null?'':capZone==='good'?' good':capZone==='loss'?' bad':' info');
         status.textContent=capShares===null?'':capZone==='good'?'✓ 下一期 '+who+' '+money(pp)+'，不會扣補充保費'
           :capZone==='loss'?'⚠ 下一期 '+who+' '+money(pp)+'，扣 '+money(ppFee)+' 後只剩 '+money(pp-ppFee)+'；虧損區，除息前減少 '+lotText(judge-capShares)
           :'ℹ 下一期 '+who+' '+money(pp)+'，扣 '+money(ppFee)+' 後實拿 '+money(pp-ppFee)+'，持有仍較划算（多拿 '+money(capGain)+'）';
+        if(capShares!==null&&othersNote&&capZone!=='good') status.textContent+=othersNote;
         status.title=capShares===null?'':(useAct?'依記帳追蹤的實際持股：'+act.map(a=>hold.name(a.o)+' '+lotText(a.shares)).join('、')+'。':'')
           +'依'+baseWhen+'每單位 '+(+basePer.toFixed(3))+' 元：每人 '+lotText(capShares)+'以下不扣；'
           +lotText(capShares+1)+'～'+lotText(evenShares-1)+'是虧損區（扣的比多領的多）；'+lotText(evenShares)+'以上雖然會扣，但實拿比較多';
@@ -385,7 +397,9 @@
          else{
            yearCap=CashflowCore.capShares(top.per); yearTop=top; const room=yearCap-judge;
            roomEl.hidden=false; roomEl.classList.toggle('full',room<=0);
-           roomEl.textContent=useAct
+           roomEl.textContent=!useAct&&perSh
+             ?'全年：'+perSh.map((n,o)=>{const r=yearCap-n;return pName(o)+(r>0?' 還可加買 '+lotText(r):' 超過 '+lotText(-r));}).join('；')+'（配最多的是 '+top.when.split('，')[0]+' 那一期）'
+             :useAct
              ?'全年（實際持股）：'+act.map(a=>{const r=yearCap-a.shares;return hold.name(a.o)+(r>0?' 還可加買 '+lotText(r):' 超過 '+lotText(-r));}).join('；')+'（配最多的是 '+top.when.split('，')[0]+' 那一期）'
              :room>0?'全年：每人還可加買 '+lotText(room)+(price?'（約 '+money(room*price)+'）':'')+'，每一期都不會被扣'
              :'全年：配最多的那一期（'+top.when.split('，')[0]+'）每人超過 '+lotText(-room)+'，那一期會被扣';
@@ -395,18 +409,18 @@
          // 除息前提醒：下一個除息日在 21 天內，且有人落在虧損區（剛超過上限一點，扣的比多領的多）。
          const ex=plan[0]?.exDate, days=ex?Math.round((Date.parse(ex)-Date.parse(taipeiToday()))/864e5):null;
          if(!idle&&capShares!==null&&days!==null&&days>=0&&days<=21){
-           const ppl=useAct?act.map(a=>({name:hold.name(a.o),shares:a.shares})):each>0?[{name:holders>1?'每人':'',shares:each}]:[];
+           const ppl=useAct?act.map(a=>({name:hold.name(a.o),shares:a.shares})):perSh?perSh.map((n,o)=>({name:pName(o),shares:n})):each>0?[{name:holders>1?'每人':'',shares:each}]:[];
            const loss=ppl.filter(p=>CashflowCore.zoneOf(p.shares,basePer)==='loss');
            if(loss.length) exWarns.push({days,text:code+(byCode[code]?.name?' '+byCode[code].name:'')+' '+ymd(ex)+' 除息（'+(days?'還有 '+days+' 天':'今天')+(plan[0].announced?'，已公告':'，推估')+'）：'
              +loss.map(p=>(p.name?p.name+' ':'')+'超過 '+lotText(p.shares-capShares)).join('、')+'，落在虧損區；建議除息前一個交易日前賣出超過的部分，或加買到 '+lotText(evenShares)+'以上'});
          }
-         if(yearCap!==null&&price&&((allocation[code]||0)>0||useAct)) capMap[code]={code,name:byCode[code]?.name||'',price,yearCap,useAct,alloc:allocation[code]||0,each:each||0,act:Object.fromEntries(act.map(a=>[a.o,a.shares]))};
+         if(yearCap!==null&&price&&((allocation[code]||0)>0||useAct)) capMap[code]={code,name:byCode[code]?.name||'',price,yearCap,useAct,alloc:allocation[code]||0,each:each||0,per:useAct?null:perSh,act:Object.fromEntries(act.map(a=>[a.o,a.shares]))};
         }
         const row=(cells,cls='')=>'<div class="plan-row'+cls+'">'+cells.map(c=>'<span>'+escapeHTML(c)+'</span>').join('')+'</div>';
         card.querySelector('.price-note').innerHTML=
-          (plan.length?'<b>未來一年預計配息'+(holders>1?'（'+holders+' 人平分）':'')+'</b>'
-            +row(['發放日','除息日','金額'+(holders>1?'（每人）':'')],' head')
-            +plan.map(x=>row([(x.date?ymd(x.date):payDay(x))+(x.announced?' 公告':' 推估'),x.exDate?ymd(x.exDate):'—',amt(x)+(per(x)?'（'+money(x.gross/holders)+'）':'')],over(x)?' over':'')).join('')
+          (plan.length?'<b>未來一年預計配息'+(perSh?'（照分攤分頁的分法）':holders>1?'（'+holders+' 人平分）':'')+'</b>'
+            +row(['發放日','除息日','金額'+(perSh?'（'+pName(topO)+'）':holders>1?'（每人）':'')],' head')
+            +plan.map(x=>row([(x.date?ymd(x.date):payDay(x))+(x.announced?' 公告':' 推估'),x.exDate?ymd(x.exDate):'—',amt(x)+(per(x)?'（'+money(perOf(x))+'）':'')],perSh?(perOf(x)>=premiumThreshold?' over':''):over(x)?' over':'')).join('')
             +'<small>紅色＝每人單筆滿 2 萬，扣 2.11% 補充保費（金額已扣）。「推估」＝還沒公告，日期照去年同一期，每單位金額照'+(estMode==='avg'?'近一年平均':'去年同一期')+'。</small>':'')
           // 補充保費上限（表格）
           +(capShares===null?'':'<b>不被扣補充保費的上限</b>'
@@ -414,13 +428,14 @@
             +row(['下一期',baseWhen.replace(/^下次（|）$/g,'')+'・每單位 '+(+basePer.toFixed(3))+' 元',lotText(capShares)])
             +(yearCap!==null?row(['全年',yearTop.when+'・每單位 '+(+yearTop.per.toFixed(3))+' 元',lotText(yearCap)]):'')
             +(useAct?act.map(a=>row(['實際持股',hold.name(a.o)+'（記帳）',lotText(a.shares)],a.shares>capShares&&a.shares<evenShares?' over':'')).join('')
+              :perSh?perSh.map((n,o)=>row(['目前持有',pName(o)+'（分攤）',lotText(n)],n>capShares&&n<evenShares?' over':'')).join('')
               :each!==null?row(['目前持有',holders>1?holders+' 人平分':'1 人',lotText(each)],capZone==='loss'?' over':''):'')
             +(capOver?'<small'+(capZone==='loss'?' class="over"':'')+'>'+(capZone==='loss'
-              ?'下一期'+(useAct?escapeHTML(hold.name(top1.o)):'每人')+'超過 '+escapeHTML(lotText(judge-capShares))+'，落在虧損區（到 '+escapeHTML(lotText(evenShares))+'才打平），建議除息前一個交易日前賣出超過的部分。'
-              :'下一期'+(useAct?escapeHTML(hold.name(top1.o)):'每人')+'超過 '+escapeHTML(lotText(judge-capShares))+'，雖然會扣 2.11%，但實拿比壓在上限多 '+escapeHTML(money(capGain))+'，持有較划算。')+'</small>':''))
+              ?'下一期'+(useAct?escapeHTML(hold.name(top1.o)):perSh?escapeHTML(pName(topO)):'每人')+'超過 '+escapeHTML(lotText(judge-capShares))+'，落在虧損區（到 '+escapeHTML(lotText(evenShares))+'才打平），建議除息前一個交易日前賣出超過的部分。'
+              :'下一期'+(useAct?escapeHTML(hold.name(top1.o)):perSh?escapeHTML(pName(topO)):'每人')+'超過 '+escapeHTML(lotText(judge-capShares))+'，雖然會扣 2.11%，但實拿比壓在上限多 '+escapeHTML(money(capGain))+'，持有較划算。')+'</small>':''))
           // 近一年實際配息（表格）：每人＝目前每人股數 × 每單位（有記帳時用持股最多的人）
           +(actual?'<b>近一年實際配息</b>'
-            +row(['發放日','每單位',useAct?hold.name(top1.o)+'（實際股數）':'每人（目前股數）'],' head')
+            +row(['發放日','每單位',useAct?hold.name(top1.o)+'（實際股數）':perSh?pName(topO)+'（目前股數）':'每人（目前股數）'],' head')
             +actual.map(p=>{const g=judge!==null?judge*p.amount:null;
               return row([ymd(p.payDate||p.exDate),p.amount+' 元',g===null?'—':money(g)],g!==null&&g>=premiumThreshold?' over':'');}).join('')
             +'<small>紅色＝用目前股數領這一期，每人會滿 2 萬。</small>':'')
@@ -439,7 +454,7 @@
       renderExWarn(exWarns);
       renderReinvest();
       const box=$('#perPerson'); if(!box) return;
-      box.hidden=holders<2||!split.length;
+      box.hidden=holders<2||!split.length||!!sp; // 照分攤分法時每人不同，改看各卡片與分攤分頁
       if(box.hidden) return;
       const cost=split.reduce((a,x)=>a+x.each*x.price,0);
       box.innerHTML='<strong>每人配置（'+holders+' 人平分）</strong>'
@@ -491,11 +506,11 @@
       const anyAct=items.some(x=>x.useAct), hold=capHold;
       const P=anyAct?Math.max(holders,hold?.count||0,1):holders;
       // 每人目前股數：有記帳的標的用實際持股，否則用試算的每人可買股數。
-      const cur=(x,o)=>x.useAct?(x.act[o]||0):x.each;
+      const cur=(x,o)=>x.useAct?(x.act[o]||0):x.per?(x.per[o]||0):x.each;
       const plan=o=>CashflowCore.allocateReinvest(items,amount/P,x=>cur(x,o),reinvestMode);
       const people=Array.from({length:P},(_,o)=>({o,...plan(o)}));
       const same=people.every(p=>JSON.stringify(p.buys.map(b=>[b.x.code,b.n]))===JSON.stringify(people[0].buys.map(b=>[b.x.code,b.n])));
-      const name=o=>anyAct&&hold?hold.name(o):'持有人 '+(o+1);
+      const name=o=>(anyAct||items.some(x=>x.per))&&hold?hold.name(o):'持有人 '+(o+1);
       const table=p=>p.buys.length
         ?'<div class="plan-row head"><span>標的</span><span>買進</span><span>金額・買後離上限</span></div>'
           +p.buys.map(b=>'<div class="plan-row"><span>'+escapeHTML(b.x.code+(b.x.name?' '+b.x.name:''))+'</span><span>'+lotText(b.n)+'</span><span>'+money(b.cost)+'・剩 '+lotText(b.after)+'</span></div>').join('')
