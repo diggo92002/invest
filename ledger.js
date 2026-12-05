@@ -130,6 +130,7 @@
   el.innerHTML = `
     <p class="backup-remind" id="backupRemind" hidden></p>
     <div class="people-bar"><span>持有人</span><div class="owner-chips" id="ownerChips" role="group" aria-label="篩選持有人"></div><button type="button" class="link-btn" id="editPeople">修改名字／人數</button></div>
+    <form class="people-edit" id="peopleEdit" hidden></form>
     <section class="summary" id="ledgerSummary"></section>
     <div class="ledger-grid">
       <article class="card"><details class="loan-fold" id="loanFold"><summary><h2>貸款實際條件</h2><span class="sub" id="loanBrief"></span><span class="fold-hint">展開</span></summary>
@@ -275,15 +276,35 @@
     const b = event.target.closest('[data-owner]'); if (!b) return;
     viewOwner = b.dataset.owner === 'all' ? 'all' : +b.dataset.owner; renderLedger();
   });
+  // 修改名字／人數：每人一格分開填；已有紀錄的人不能刪（紀錄是用第幾人記的）。
+  const usedOwners = () => Math.max(-1, ...data.trades.map(ownerOf), ...data.dividends.map(ownerOf)) + 1;
+  function drawPeopleEdit(names) {
+    const used = usedOwners();
+    $('#peopleEdit').innerHTML = '<div class="people-rows">' + names.map((n, i) =>
+      '<label class="people-row"><span>第 ' + (i + 1) + ' 人</span><input name="p" maxlength="20" value="' + escapeHTML(n) + '" placeholder="名字">'
+      + (names.length > 1 && i >= used && i === names.length - 1 ? '<button type="button" class="link-btn" data-del>刪除</button>' : '') + '</label>').join('') + '</div>'
+      + '<div class="people-actions">' + (names.length < 10 ? '<button type="button" class="link-btn" data-add>＋ 新增一人</button>' : '')
+      + '<button type="submit" class="pill-btn">儲存</button><button type="button" class="link-btn" data-cancel>取消</button></div>'
+      + (used > 1 ? '<p class="sub">前 ' + used + ' 人已有買賣或配息紀錄，不能刪除，只能改名字。</p>' : '');
+  }
+  const editNames = () => [...$('#peopleEdit').querySelectorAll('input[name="p"]')].map(x => x.value);
   $('#editPeople').addEventListener('click', () => {
-    const text = prompt('輸入持有人名字，用「、」或逗號分隔（人數＝名字數量）：', people().join('、'));
-    if (text == null) return;
-    const names = text.split(/[、,，\s]+/).map(x => x.trim()).filter(Boolean).slice(0, 10);
-    if (!names.length) return;
-    const used = Math.max(-1, ...data.trades.map(ownerOf), ...data.dividends.map(ownerOf));
-    if (names.length <= used) return alert('第 ' + (used + 1) + ' 人已有紀錄，名字至少要 ' + (used + 1) + ' 個。');
+    const box = $('#peopleEdit');
+    if (!box.hidden) { box.hidden = true; return; }
+    drawPeopleEdit(people()); box.hidden = false; box.querySelector('input')?.focus();
+  });
+  $('#peopleEdit').addEventListener('click', event => {
+    if (event.target.closest('[data-add]')) { const n = editNames(); drawPeopleEdit([...n, '']); $('#peopleEdit').querySelectorAll('input[name="p"]')[n.length].focus(); }
+    else if (event.target.closest('[data-del]')) drawPeopleEdit(editNames().slice(0, -1));
+    else if (event.target.closest('[data-cancel]')) $('#peopleEdit').hidden = true;
+  });
+  $('#peopleEdit').addEventListener('submit', event => {
+    event.preventDefault();
+    const names = editNames().map((x, i) => x.trim() || '持有人 ' + (i + 1)).slice(0, 10);
+    if (names.length < usedOwners()) return;
     data.prefs = { ...(data.prefs || {}), people: names }; save();
     if (viewOwner !== 'all' && viewOwner >= names.length) viewOwner = 'all';
+    $('#peopleEdit').hidden = true;
     renderLedger();
   });
   $('#tradeAdd').addEventListener('submit', event => {
