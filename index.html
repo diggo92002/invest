@@ -726,7 +726,7 @@
       $('#monthlyIncome').textContent=money(avg); $('#monthlyGap').textContent=(gap>=0?'+':'−')+money(Math.abs(gap)); $('#annualIncome').textContent=money(annual);
       $('#gapNote').textContent=(gap>=0?'安全墊約 ':'缺口約 ')+Math.abs(pay?gap/pay*100:0).toFixed(1)+'%'+(flowGross?'（未扣）':'');
     }
-    // 月曆：跟著圖表的「已扣／不扣」切換（一律顯示全部持有人合計）。
+    // 月曆：跟著圖表的「已扣／不扣」與「主帳戶」切換。
     function renderCalendar(q,pay){
       // 月曆只顯示數字（不加 NT$），格子較窄時才放得下。
       const n=v=>Math.round(v).toLocaleString('zh-TW');
@@ -744,7 +744,9 @@
       const grossNote=flowGross?'（未扣補充保費與 5 月所得稅）':'';
       document.querySelectorAll('#flowToggle button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.view===flowView)));
       document.querySelectorAll('#flowGrossToggle button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.gross==='1')===flowGross)));
-      renderCalendar(q,pay);
+      // 月曆跟著圖表：選「主帳戶」時顯示主帳戶（貸款人）的股息，其他圖顯示全部持有人合計。
+      const mainQ=lastFlow.useActual||lastFlow.sp?(flowGross?lastFlow.qg0:lastFlow.q0):q.map(v=>v/holders);
+      renderCalendar(flowView==='main'?mainQ:q,pay);
       renderSummary(q,pay);
       renderPerMonth(pay);
       if(flowView==='cum'){
@@ -793,7 +795,7 @@
       // 主帳戶＝房貸扣款帳戶（持有人 1）。多人平分持股時，只有自己那一份股息進這個帳戶，差額要由其他人轉入。
       const mainView=flowView==='main';
       if(mainView){
-        q=lastFlow.useActual||lastFlow.sp?(flowGross?lastFlow.qg0:lastFlow.q0):q.map(v=>v/holders);
+        q=mainQ;
         const mainName=lastFlow.names[lastFlow.main||0]||'持有人 '+((lastFlow.main||0)+1);
         const short=q.reduce((a,v)=>a+Math.max(0,pay-v),0), spare=q.reduce((a,v)=>a+Math.max(0,v-pay),0);
         $('#flowSub').textContent=lastFlow.sp?'主帳戶只收到'+mainName+'分到的 '+(lastFlow.sp.amt[lastFlow.main]/10000).toLocaleString('zh-TW',{maximumFractionDigits:1})+' 萬的股息（照分攤分頁的分法，約 '+money(q.reduce((a,v)=>a+v,0)/12)+'／月），長條上的數字是「股息 − 月付金」。'+(short>0?(lastFlow.sp.mode==='div'?'不夠付的月份合計 '+money(short)+'，用其他月份多出來的 '+money(spare)+' 墊'+(spare>=short?'，全年還夠。':'，全年仍不夠。'):'全年約需從其他帳戶轉入 '+money(short)+'。'):'每個月都夠付，全年多出 '+money(spare)+'。'):lastFlow.useActual?'主帳戶只收到'+mainName+'實際持股的股息（約 '+money(q.reduce((a,v)=>a+v,0)/12)+'／月），長條上的數字是「股息 − 月付金」。'+(q.reduce((a,v)=>a+Math.max(0,pay-v),0)>0?'全年約需從其他帳戶轉入 '+money(q.reduce((a,v)=>a+Math.max(0,pay-v),0))+'。':'每個月都夠付。'):(holders>1?'主帳戶只收到自己那 1/'+holders+' 的股息（約 '+money(q.reduce((a,v)=>a+v,0)/12)+'／月），':'只有 1 人持有，全部股息都進主帳戶，')
