@@ -6,7 +6,7 @@
   <script>/* iPhone／iPad：點輸入框不自動放大、打完不會卡在放大狀態（iOS 仍可兩指縮放） */
     if(/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))document.querySelector('meta[name=viewport]').content='width=device-width, initial-scale=1.0, maximum-scale=1.0';</script>
   <title>現金流配息計畫｜貸款還款儀表板</title>
-  <script src="font-size.js?v=20261205l"></script>
+  <script src="font-size.js?v=20261205m"></script>
   <meta name="description" content="把季度配息排成每月現金流，檢查是否足以支應貸款月付金。" />
   <style>
     :root{--ink:#17231d;--muted:#6c786f;--paper:#f7f6f1;--card:#fff;--line:#e5e7df;--green:#1b6b4b;--mint:#dff2e5;--lime:#cbe76b;--orange:#e98a58;--shadow:0 18px 50px rgba(20,48,32,.08)}
@@ -176,6 +176,7 @@
     @media (pointer:coarse){input,select,textarea{font-size:16px!important}}
     input[type=number]{-moz-appearance:textfield;appearance:textfield}input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
     .stock.idle .stock-pay,.stock.idle .room-line,.stock.idle .buy-quantity{display:none!important}.stale-warn.ex-warn{background:#fdeceb;color:#a3261d}.ex-warn div+div{margin-top:4px}.est-mode{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:var(--muted)}.est-mode select{border:1px solid var(--line);border-radius:8px;padding:3px 4px;background:#fff;color:var(--ink);font-size:12px}#reinvestMode{margin-top:8px}.backup-remind{margin:0 0 10px;padding:8px 12px;border-radius:12px;background:var(--mint);color:var(--green);font-size:13px;font-weight:700}.backup-remind.late{background:#fdeceb;color:#a3261d}.backup-remind .link-btn{margin-left:6px}#taxYears{margin:6px 0}.idle-fold{grid-column:1/-1;border:1px dashed var(--line);border-radius:12px;padding:8px 12px}.idle-fold>summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--muted)}.idle-body{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:8px}.allocation-total.warn{border-color:#d93025;background:#fdeceb;color:#a3261d}.allocation-total small{display:block;font-weight:700}#perMonth{border-top:0;margin-top:10px;font-size:12px}#perMonth>b{display:block}#perMonth .plan-row{grid-template-columns:1fr 1.6fr 1fr}#perMonth small{display:block;margin-top:4px}.preset-chip{display:inline-flex;align-items:center;gap:0}.preset-chip .row-del{margin-left:-2px}#familyText{width:100%;box-sizing:border-box;font-size:14px;line-height:1.6;border:1px solid var(--line);border-radius:10px;padding:8px}.card-judge .toolbar{margin-top:10px}.card-flow .section-head{flex-wrap:wrap;row-gap:8px}.card-flow .section-head>div:first-child{flex:1 1 320px;min-width:0}.stale-warn{margin:0 0 14px;padding:10px 14px;border-radius:12px;background:#fff4d6;color:#7a5200;font-size:13px;font-weight:700;line-height:1.6}.reinvest-field{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:14px;font-weight:700}.reinvest-field input{width:140px;min-height:36px;border:1px solid var(--line);border-radius:8px;padding:4px 8px;font-size:15px}#reinvestOut{border-top:0;padding:0;font-size:12px}#reinvestOut>b{display:block;margin-top:10px}#reinvestOut .plan-row{grid-template-columns:1.3fr .9fr 1.5fr}#reinvestOut small{display:block;margin-top:4px}#reinvestOut small.over{color:#a2681f}
+    .qty-list{margin:2px 0 0;padding-left:1.3em;line-height:1.6}.qty-list li.over{color:#a2681f}.room-line .qty-list li{color:var(--green)}.room-line .qty-list li.over{color:#a2681f}.status-sub{margin-top:2px}
     .room-line{grid-column:1/-1;font-size:12px;font-weight:700;color:var(--green)}.room-line.full{color:#a2681f}
     .yield-actual{display:block;text-align:right;font-size:11px;color:var(--muted);margin-top:2px}
     .shell .over{color:#d93025}.stock-meta .next-pay.over{color:#d93025}
@@ -249,8 +250,8 @@
     <div id="page-split" hidden></div>
     <footer class="foot">本頁僅供個人財務規劃與教育用途，不構成投資、借貸或稅務建議。高殖利率可能伴隨高波動與減配風險；借款投資前請評估收入穩定度、緊急預備金與最壞情境。</footer>
   </main>
-  <script src="market-data.js?v=20261205l"></script>
-  <script src="calc-core.js?v=20261205l"></script>
+  <script src="market-data.js?v=20261205m"></script>
+  <script src="calc-core.js?v=20261205m"></script>
   <script>
     const $=s=>document.querySelector(s), money=n=>Math.round(n).toLocaleString('zh-TW'); // 金額只顯示數字（全站不加 NT$）
     const escapeHTML=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -333,8 +334,9 @@
         const shares=perSh?perSh.reduce((a,b)=>a+b,0):planShares(budget,price);
         const topO=perSh?perSh.indexOf(Math.max(...perSh)):0;
         const each=shares===null?null:perSh?perSh[topO]:shares/holders, rest=0;
-        card.querySelector('.buy-quantity').textContent=shares===null?'可買：尚無收盤價':'可買 '+lotText(shares)
-          +(perSh?'・'+perSh.map((n,o)=>pName(o)+' '+lotText(n)).join('・'):holders>1?'・每人 '+lotText(each):'');
+        // 每人股數改條列：可買合計一行，下面每人一行。
+        card.querySelector('.buy-quantity').innerHTML=shares===null?'可買：尚無收盤價':'可買 '+(perSh?'合計 ':'')+escapeHTML(lotText(shares))
+          +(perSh?'<ul class="qty-list">'+perSh.map((n,o)=>'<li>'+escapeHTML(pName(o))+' '+escapeHTML(lotText(n))+'</li>').join('')+'</ul>':holders>1?'・每人 '+escapeHTML(lotText(each)):'');
         card.querySelector('.buy-quantity').title='已扣買進手續費（0.1425%，最低 20 元'+(holders>1?'，每人各自計算':'')+'）';
         if(shares!==null&&shares>0) split.push({code,name:byCode[code]?.name||'',each,rest,price});
         const actual=byCode[code]&&payoutsOf(byCode[code]);
@@ -390,13 +392,13 @@
         const pp=useAct?judge*basePer:nx?perOf(nx):(each||0)*basePer, ppFee=capOver?pp*premiumRate:0;
         // 照分攤分法時，補一句其他人的狀況
         const othersNote=!useAct&&perSh&&capShares!==null&&perSh.length>1?(()=>{const o2=perSh.map((n,o)=>({o,n})).filter(x=>x.o!==topO);
-          const bad=o2.filter(x=>x.n>capShares);return bad.length?'；'+bad.map(x=>pName(x.o)).join('、')+' 也會扣':'；其他人不會扣';})():'';
+          const bad=o2.filter(x=>x.n>capShares);return bad.length?bad.map(x=>pName(x.o)).join('、')+' 也會扣':'其他人不會扣';})():'';
         const status=card.querySelector('.pay-status');
         status.className='pay-status'+(capShares===null?'':capZone==='good'?' good':capZone==='loss'?' bad':' info');
         status.textContent=capShares===null?'':capZone==='good'?'✓ 下一期 '+who+' '+money(pp)+'，不會扣補充保費'
           :capZone==='loss'?'⚠ 下一期 '+who+' '+money(pp)+'，扣 '+money(ppFee)+' 後只剩 '+money(pp-ppFee)+'；虧損區，除息前減少 '+lotText(judge-capShares)
           :'ℹ 下一期 '+who+' '+money(pp)+'，扣 '+money(ppFee)+' 後實拿 '+money(pp-ppFee)+'，持有仍較划算（多拿 '+money(capGain)+'）';
-        if(capShares!==null&&othersNote&&capZone!=='good') status.textContent+=othersNote;
+        if(capShares!==null&&othersNote&&capZone!=='good'){const li=document.createElement('div'); li.className='status-sub'; li.textContent='・'+othersNote; status.append(li);}
         status.title=capShares===null?'':(useAct?'依記帳追蹤的實際持股：'+act.map(a=>hold.name(a.o)+' '+lotText(a.shares)).join('、')+'。':'')
           +'依'+baseWhen+'每單位 '+(+basePer.toFixed(3))+' 元：每人 '+lotText(capShares)+'以下不扣；'
           +lotText(capShares+1)+'～'+lotText(evenShares-1)+'是虧損區（扣的比多領的多）；'+lotText(evenShares)+'以上雖然會扣，但實拿比較多';
@@ -412,12 +414,15 @@
          else{
            yearCap=CashflowCore.capShares(top.per); yearTop=top; const room=yearCap-judge;
            roomEl.hidden=false; roomEl.classList.toggle('full',room<=0);
-           roomEl.textContent=!useAct&&perSh
-             ?'全年：'+perSh.map((n,o)=>{const r=yearCap-n;return pName(o)+(r>0?' 還可加買 '+lotText(r):' 超過 '+lotText(-r));}).join('；')+'（配最多的是 '+top.when.split('，')[0]+' 那一期）'
+           // 每人一行：還可加買（綠）／超過（橘）。
+           const yearList=(head,list)=>escapeHTML(head+'（配最多的是 '+top.when.split('，')[0]+' 那一期）')+'<ul class="qty-list">'
+             +list.map(([nm,n])=>{const r=yearCap-n;return '<li'+(r>0?'':' class="over"')+'>'+escapeHTML(nm+(r>0?' 還可加買 '+lotText(r):' 超過 '+lotText(-r)))+'</li>';}).join('')+'</ul>';
+           roomEl.innerHTML=!useAct&&perSh
+             ?yearList('全年',perSh.map((n,o)=>[pName(o),n]))
              :useAct
-             ?'全年（實際持股）：'+act.map(a=>{const r=yearCap-a.shares;return hold.name(a.o)+(r>0?' 還可加買 '+lotText(r):' 超過 '+lotText(-r));}).join('；')+'（配最多的是 '+top.when.split('，')[0]+' 那一期）'
-             :room>0?'全年：每人還可加買 '+lotText(room)+(price?'（約 '+money(room*price)+'）':'')+'，每一期都不會被扣'
-             :'全年：配最多的那一期（'+top.when.split('，')[0]+'）每人超過 '+lotText(-room)+'，那一期會被扣';
+             ?yearList('全年（實際持股）',act.map(a=>[hold.name(a.o),a.shares]))
+             :escapeHTML(room>0?'全年：每人還可加買 '+lotText(room)+(price?'（約 '+money(room*price)+'）':'')+'，每一期都不會被扣'
+             :'全年：配最多的那一期（'+top.when.split('，')[0]+'）每人超過 '+lotText(-room)+'，那一期會被扣');
            roomEl.title='依近一年每單位配最多的一次（'+top.when+'，每單位 '+(+top.per.toFixed(3))+' 元）：每人 '+lotText(yearCap)+'以下，每一期都不滿 2 萬'+(useAct?'；持股依記帳追蹤':'');
          }
          const idle=!((allocation[code]||0)>0)&&!useAct; card.classList.toggle('idle',idle);
@@ -1120,8 +1125,8 @@
     refreshYields();
     setInterval(() => { if (!document.hidden) refreshYields(); }, 60 * 60 * 1000);
   </script>
-  <script src="insight.js?v=20261205l"></script>
-  <script src="投資-分攤.js?v=20261205l"></script>
-  <script src="ledger.js?v=20261205l"></script>
+  <script src="insight.js?v=20261205m"></script>
+  <script src="投資-分攤.js?v=20261205m"></script>
+  <script src="ledger.js?v=20261205m"></script>
 </body>
 </html>
