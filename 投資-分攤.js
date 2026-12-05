@@ -216,9 +216,11 @@
       $('#splitXfer').innerHTML = '<thead><tr><th>持有人</th><th>負擔比例</th><th>每月負擔</th><th>每月轉給 ' + who + '</th><th>每月平均股利</th><th>股利夠付</th></tr></thead><tbody>'
         + people.map((p, i) => { const own = rows[i].net / 12, ok = own >= shares[i];
           return '<tr' + (i === st.me ? ' class="split-me"' : '') + '><td>' + esc(p) + '</td><td>' + (pay ? (shares[i] / pay * 100).toFixed(1) : '0') + '%</td><td>' + money(shares[i]) + '</td>'
-            + '<td>' + (i === st.me ? '—' : '<b>' + money(shares[i]) + '</b>') + '</td><td>' + money(own) + '</td><td class="' + (ok ? 'split-ok' : 'split-warn') + '">' + (shares[i] ? (ok ? '夠' : '少 ' + money(shares[i] - own)) : '—') + '</td></tr>'; }).join('')
+            + '<td>' + (i === st.me ? '—' : '<b>' + money(shares[i]) + '</b>') + '</td><td>' + money(own) + '</td>'
+            // 股利夠付只看貸款人（其他人的分攤額自己出，不用比）
+            + (i === st.me ? '<td class="' + (ok ? 'split-ok' : 'split-warn') + '">' + (shares[i] ? (ok ? '夠' : '少 ' + money(shares[i] - own)) : '—') + '</td>' : '<td></td>') + '</tr>'; }).join('')
         + '</tbody><tfoot><tr><td>合計</td><td>100%</td><td>' + money(pay) + '</td><td>' + money(inbound) + '</td><td></td><td></td></tr></tfoot>';
-      $('#splitXferNote').textContent = '每人金額取整數元，除不盡的尾差算在 ' + meName + '。股利夠付＝每月平均股利（扣 2.11% 後）是否大於每月負擔；5 月所得稅另計。';
+      $('#splitXferNote').textContent = '每人金額取整數元，除不盡的尾差算在 ' + meName + '。股利夠付＝' + meName + ' 的每月平均股利（扣 2.11% 後）是否大於自己的每月負擔；5 月所得稅另計。';
     }
 
     // 贈與稅：給配偶的不算；股利付房貸時，其他人分到的錢等於送的。
@@ -230,15 +232,14 @@
       + people.map((p, i) => i === st.me ? '' : '<tr><td>' + esc(p) + '</td><td>' + money(amt[i]) + '</td><td>' + (i === st.spouse ? '不算（夫妻之間免稅）' : '算') + '</td></tr>').join('')
       + '</tbody><tfoot><tr><td>要算的合計 <small class="' + (over ? 'split-warn' : 'split-ok') + '">' + (over ? '超過 244 萬' : '未超過 244 萬') + '</small></td><td>' + money(giftSum) + '</td><td></td></tr></tfoot>';
     $('#splitGiftNote').textContent = (st.spouse < 0 ? '「配偶」選「無」，所以每個人都算進去；有配偶的話請在設定裡選。' : '')
-      + (over ? (transfer ? '合計超過 244 萬：建議每人簽借據，之後每月轉帳就是在還錢，不用繳贈與稅。' : '合計超過 244 萬：可以分兩年給，或超過的部分由配偶用自己的 244 萬額度給，或簽借據改成借款。')
-        : '合計沒超過，不用繳贈與稅。' + (transfer ? '還是建議簽借據、留著轉帳紀錄。' : '也不用簽借據。'));
+      + (over ? '合計超過 244 萬：可以分兩年給，或超過的部分由配偶用自己的 244 萬額度給。'
+        : '合計沒超過，不用繳贈與稅。' + (transfer ? '每月轉帳紀錄留著就好。' : ''));
 
     // 怎麼做
     const steps = transfer ? [
       ['房貸只從一個帳戶扣。', '銀行每月從 ' + who + ' 的帳戶扣錢，其他人不要自己去繳，才不會漏繳。'],
       ['每人設定每月自動轉帳。', '在網路銀行設定「約定轉帳」，每月固定一天、固定金額（看上表）轉給 ' + who + '。'],
       ['轉帳備註寫一樣的字。', '例如「房貸分攤 ' + new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 7).replace('-', '/') + '」，存摺上就看得出每筆是在還錢。'],
-      ['每人跟 ' + who + ' 簽一張借據。', '寫上借多少錢、哪天借的、利率跟房貸一樣、每月轉帳還款、兩個人簽名。'],
       ['房貸金額變了。', '利率調整或提前還款後，試算頁改好，這裡的金額會跟著變，再告訴大家改自動轉帳。']
     ] : [
       ['配息入帳帳戶設成房貸扣款帳戶。', who + ' 的證券戶「配息入帳帳戶」改成扣房貸的那個銀行帳戶，股利一進來就直接扣房貸，不用自己轉。'],
