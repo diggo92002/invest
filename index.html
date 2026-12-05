@@ -6,7 +6,7 @@
   <script>/* iPhone／iPad：點輸入框不自動放大、打完不會卡在放大狀態（iOS 仍可兩指縮放） */
     if(/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))document.querySelector('meta[name=viewport]').content='width=device-width, initial-scale=1.0, maximum-scale=1.0';</script>
   <title>現金流配息計畫｜貸款還款儀表板</title>
-  <script src="font-size.js?v=20261205i"></script>
+  <script src="font-size.js?v=20261205j"></script>
   <meta name="description" content="把季度配息排成每月現金流，檢查是否足以支應貸款月付金。" />
   <style>
     :root{--ink:#17231d;--muted:#6c786f;--paper:#f7f6f1;--card:#fff;--line:#e5e7df;--green:#1b6b4b;--mint:#dff2e5;--lime:#cbe76b;--orange:#e98a58;--shadow:0 18px 50px rgba(20,48,32,.08)}
@@ -248,8 +248,8 @@
     <div id="page-split" hidden></div>
     <footer class="foot">本頁僅供個人財務規劃與教育用途，不構成投資、借貸或稅務建議。高殖利率可能伴隨高波動與減配風險；借款投資前請評估收入穩定度、緊急預備金與最壞情境。</footer>
   </main>
-  <script src="market-data.js?v=20261205i"></script>
-  <script src="calc-core.js?v=20261205i"></script>
+  <script src="market-data.js?v=20261205j"></script>
+  <script src="calc-core.js?v=20261205j"></script>
   <script>
     const $=s=>document.querySelector(s), money=n=>Math.round(n).toLocaleString('zh-TW'); // 金額只顯示數字（全站不加 NT$）
     const escapeHTML=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -646,7 +646,7 @@
       const others=amt.reduce((a,b)=>a+b,0);
       if(!(others>0)||others>invest) return null;
       amt[me]=invest-others;
-      return {me,amt,w:amt.map(a=>a/invest),mode:st.mode==='transfer'?'transfer':'div'};
+      return {me,amt,w:amt.map(a=>a/invest),mode:'div'};
     }
     // 貸款人（房貸扣款帳戶＝主帳戶）是第幾位持有人：照分攤分頁的設定，沒設定時是持有人 1。
     function loanOwner(){
@@ -744,12 +744,12 @@
       el.hidden=P<2; if(P<2) return;
       const nm=o=>escapeHTML(names[o]||'持有人 '+(o+1));
       if(sp){
-        // 照分攤分頁：股利付房貸＝貸款人一個人付全部；每月轉帳＝每人負擔自己分到的錢 ÷ 貸款總額（不投入的部分算貸款人）。
-        const share=ownerNet.map((_,o)=>sp.mode==='div'?(o===main?pay:0):o===main?pay-sp.amt.reduce((a,v,j)=>j===main?a:a+(principal>0?pay*v/principal:0),0):(principal>0?pay*sp.amt[o]/principal:0));
+        // 照分攤分頁：股利付房貸＝貸款人一個人付全部房貸。
+        const share=ownerNet.map((_,o)=>o===main?pay:0);
         el.innerHTML='<b>每人每月（照分攤分頁的分法）</b>'
           +'<div class="plan-row head"><span>持有人</span><span>平均配息／負擔月付</span><span>差額</span></div>'
           +ownerNet.map((v,o)=>{const net=v/12, d=net-share[o]; return '<div class="plan-row"><span>'+nm(o)+'</span><span>'+money(net)+'／'+money(share[o])+'</span><span class="'+(d>=0?'up':'down')+'">'+(d>=0?'+':'−')+money(Math.abs(d))+'</span></div>';}).join('')
-          +'<small>'+(sp.mode==='div'?nm(main)+'的股利付全部房貸，其他人的股利自己留。':nm(main)+'的帳戶扣房貸，其他人每月轉入自己負擔的金額。')+'分法在「分攤」分頁設定。平均值僅供參考；未扣 5 月所得稅。</small>';
+          +'<small>'+nm(main)+'的股利付全部房貸，其他人的股利自己留。'+'分法在「分攤」分頁設定。平均值僅供參考；未扣 5 月所得稅。</small>';
         return;
       }
       const share=pay/P, rows=useActual?ownerNet.map((v,o)=>({name:names[o]||'持有人 '+(o+1),net:v/12})):[{name:'每人',net:(ownerNet[0]||0)/12}];
@@ -1113,8 +1113,8 @@
     refreshYields();
     setInterval(() => { if (!document.hidden) refreshYields(); }, 60 * 60 * 1000);
   </script>
-  <script src="insight.js?v=20261205i"></script>
-  <script src="投資-分攤.js?v=20261205i"></script>
-  <script src="ledger.js?v=20261205i"></script>
+  <script src="insight.js?v=20261205j"></script>
+  <script src="投資-分攤.js?v=20261205j"></script>
+  <script src="ledger.js?v=20261205j"></script>
 </body>
 </html>
