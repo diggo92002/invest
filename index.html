@@ -6,7 +6,7 @@
   <script>/* iPhone／iPad：點輸入框不自動放大、打完不會卡在放大狀態（iOS 仍可兩指縮放） */
     if(/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))document.querySelector('meta[name=viewport]').content='width=device-width, initial-scale=1.0, maximum-scale=1.0';</script>
   <title>現金流配息計畫｜貸款還款儀表板</title>
-  <script src="font-size.js?v=20261205d"></script>
+  <script src="font-size.js?v=20261205e"></script>
   <meta name="description" content="把季度配息排成每月現金流，檢查是否足以支應貸款月付金。" />
   <style>
     :root{--ink:#17231d;--muted:#6c786f;--paper:#f7f6f1;--card:#fff;--line:#e5e7df;--green:#1b6b4b;--mint:#dff2e5;--lime:#cbe76b;--orange:#e98a58;--shadow:0 18px 50px rgba(20,48,32,.08)}
@@ -246,8 +246,8 @@
     <div id="page-split" hidden></div>
     <footer class="foot">本頁僅供個人財務規劃與教育用途，不構成投資、借貸或稅務建議。高殖利率可能伴隨高波動與減配風險；借款投資前請評估收入穩定度、緊急預備金與最壞情境。</footer>
   </main>
-  <script src="market-data.js?v=20261205d"></script>
-  <script src="calc-core.js?v=20261205d"></script>
+  <script src="market-data.js?v=20261205e"></script>
+  <script src="calc-core.js?v=20261205e"></script>
   <script>
     const $=s=>document.querySelector(s), money=n=>Math.round(n).toLocaleString('zh-TW'); // 金額只顯示數字（全站不加 NT$）
     const escapeHTML=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1099,8 +1099,8 @@
     refreshYields();
     setInterval(() => { if (!document.hidden) refreshYields(); }, 60 * 60 * 1000);
   </script>
-  <script src="insight.js?v=20261205d"></script>
-  <script src="投資-分攤.js?v=20261205d"></script>
-  <script src="ledger.js?v=20261205d"></script>
+  <script src="insight.js?v=20261205e"></script>
+  <script src="投資-分攤.js?v=20261205e"></script>
+  <script src="ledger.js?v=20261205e"></script>
 </body>
 </html>
