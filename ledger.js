@@ -4,7 +4,7 @@
 (() => {
   // ---------- 分頁切換（可固定開啟頁） ----------
   const pageKey = 'cashflow-page-v1';
-  const pages = ['calc', 'ledger', 'insight'];
+  const pages = ['calc', 'ledger', 'insight', 'split'];
   let pinned = 'calc', current = 'calc';
   try { const v = localStorage.getItem(pageKey); if (pages.includes(v)) pinned = v; } catch {}
 
@@ -18,6 +18,7 @@
     if (page === 'ledger') renderLedger();
     if (page === 'calc' && typeof calc === 'function') calc(); // 記帳的持股變了，卡片的補充保費判斷要跟著更新
     if (page === 'insight' && typeof renderInsight === 'function') renderInsight();
+    if (page === 'split' && typeof window.renderSplit === 'function') window.renderSplit();
   }
   document.querySelector('.tabs').addEventListener('click', event => {
     const tab = event.target.closest('[data-page]');
@@ -573,5 +574,7 @@
   window.renderLedger = renderLedger;
   ['#tradeAdd', '#divAdd'].forEach(sel => { $(sel).date.value = today(); });
   if (feeModes.some(([v]) => v === data.prefs?.feeMode)) $('#tradeAdd').feeMode.value = data.prefs.feeMode;
-  showPage(pinned);
+  // 網址帶 #split 等分頁名稱時直接開那一頁（舊的分攤頁會轉到 index.html#split）。
+  const fromHash = location.hash.slice(1);
+  showPage(pages.includes(fromHash) ? fromHash : pinned);
 })();

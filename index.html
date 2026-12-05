@@ -195,11 +195,31 @@
     .shell .stock-row{grid-template-columns:repeat(4,minmax(0,1fr))}.div-cell .div-value{font-size:14px;font-weight:700;color:var(--ink)}
   </style>
   <style>.nav-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}</style>
+  <style>
+    /* 分攤分頁 */
+    .split-grid .split-set{grid-column:1/-1}
+    .split-grid .table-scroll{overflow-x:auto}
+    .split-toggles{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px}
+    .split-form{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+    .split-form .field.key label{color:var(--green);font-weight:800}.split-form .field.key input{border-color:var(--green)}
+    .split-custom{margin-top:8px;font-size:13px}.split-custom summary{cursor:pointer;color:var(--green);font-weight:700}
+    .split-bar{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;font-size:13px}
+    .split-bar span{background:var(--mint);color:var(--green);border-radius:8px;padding:2px 10px;font-weight:700}
+    .split-bar span.me{background:var(--green);color:#fff}.split-bar span.bad{background:var(--orange);color:#fff}
+    .split-table td,.split-table th{text-align:right}.split-table td:first-child,.split-table th:first-child{text-align:left}
+    .split-table tfoot td{font-weight:800;border-bottom:0}
+    .split-table tr.split-me td{background:var(--mint)}
+    .split-months{margin-top:10px}
+    .split-ok{color:var(--green)}.split-warn{color:var(--orange)}
+    .split-verdict{font-size:20px;font-weight:800;margin:4px 0 8px}.split-verdict.ok{color:var(--green)}.split-verdict.bad{color:var(--orange)}
+    .split-note{margin-top:8px;font-size:12px}
+    .split-steps{margin:0;padding-left:22px;font-size:14px;line-height:1.7}.split-steps b{color:var(--green)}
+  </style>
 </head>
 <body>
   <main class="shell">
     <nav class="nav"><div class="brand"><span class="mark">↗</span>現金流配息計畫</div><div class="nav-right"><small id="today">試算工具</small><div data-zoom-slot></div></div></nav>
-    <div class="tabs" role="tablist" aria-label="分頁"><button type="button" role="tab" data-page="calc" aria-selected="true">試算</button><button type="button" role="tab" data-page="ledger" aria-selected="false">記帳追蹤</button><button type="button" role="tab" data-page="insight" aria-selected="false">分析</button><button type="button" class="pin" id="pinPage" aria-pressed="false">☆ 設為開啟頁</button></div>
+    <div class="tabs" role="tablist" aria-label="分頁"><button type="button" role="tab" data-page="calc" aria-selected="true">試算</button><button type="button" role="tab" data-page="ledger" aria-selected="false">記帳追蹤</button><button type="button" role="tab" data-page="insight" aria-selected="false">分析</button><button type="button" role="tab" data-page="split" aria-selected="false">分攤</button><button type="button" class="pin" id="pinPage" aria-pressed="false">☆ 設為開啟頁</button></div>
     <div id="page-calc">
     <section class="hero"><p>把貸款月付金與季度配息放進同一張圖，先看現金流能不能接住，再思考投資配置。</p></section>
     <div class="stale-warn" id="staleWarn" role="status" hidden></div><div class="stale-warn ex-warn" id="exWarn" role="status" hidden></div><section class="summary"><div class="metric good"><div class="label">預估每月配息</div><div class="value" id="monthlyIncome">18,250</div><div class="delta" id="incomeNote">按季度入帳平均攤算</div></div><div class="metric"><div class="label">貸款月付金</div><div class="value" id="monthlyPay">15,849</div><div class="delta" id="payNote">本息平均攤還</div></div><div class="metric"><div class="label">每月現金流餘額</div><div class="value" id="monthlyGap">+2,401</div><div class="delta" id="gapNote">安全墊約 15.2%</div></div><div class="metric"><div class="label">預估年配息率</div><div class="value" id="avgYield">7.30%</div><div class="delta" id="avgYieldNote">目前配置加權</div></div></section>
@@ -207,6 +227,7 @@
     </div>
     <div id="page-ledger" hidden></div>
     <div id="page-insight" hidden></div>
+    <div id="page-split" hidden></div>
     <footer class="foot">本頁僅供個人財務規劃與教育用途，不構成投資、借貸或稅務建議。高殖利率可能伴隨高波動與減配風險；借款投資前請評估收入穩定度、緊急預備金與最壞情境。</footer>
   </main>
   <script src="market-data.js"></script>
@@ -566,6 +587,24 @@
     }
     // 可買股數：每人各用自己的證券戶買，所以每人分到的預算各自扣手續費（0.1425%，最低 20 元）。
     const planShares=(budget,price)=>{if(!(price>0)) return null; const each=CashflowCore.buyShares(budget/holders,price); return each*holders;};
+    // 「分攤」分頁的分法（cashflow-split-v2，沒有時沿用舊的 cashflow-splitwc-v1）：其他人各分固定金額，貸款人拿剩下的。
+    // 回傳 {me, w:[每人占投入金額的比例], amt, mode}；沒設定、或人數對不上、或金額超過投入時回傳 null（照平分算）。
+    function splitPlan(invest){
+      let st=null; try{st=JSON.parse(localStorage.getItem('cashflow-split-v2')||'null')||JSON.parse(localStorage.getItem('cashflow-splitwc-v1')||'null');}catch{}
+      const me=Number.isInteger(st?.me)&&st.me>=0&&st.me<holders?st.me:0;
+      if(!st||holders<2||!(invest>0)) return null;
+      const each=Math.max(0,Number(st.each)||0), custom=st.custom&&typeof st.custom==='object'?st.custom:{};
+      const amt=Array.from({length:holders},(_,o)=>o===me?0:(custom[o]!=null&&custom[o]!==''?Math.max(0,Number(custom[o])||0):each)*10000);
+      const others=amt.reduce((a,b)=>a+b,0);
+      if(!(others>0)||others>invest) return null;
+      amt[me]=invest-others;
+      return {me,amt,w:amt.map(a=>a/invest),mode:st.mode==='transfer'?'transfer':'div'};
+    }
+    // 貸款人（房貸扣款帳戶＝主帳戶）是第幾位持有人：照分攤分頁的設定，沒設定時是持有人 1。
+    function loanOwner(){
+      try{const st=JSON.parse(localStorage.getItem('cashflow-split-v2')||'null')||JSON.parse(localStorage.getItem('cashflow-splitwc-v1')||'null'); if(Number.isInteger(st?.me)&&st.me>=0) return st.me;}catch{}
+      return 0;
+    }
     // 現金流的計算基準：plan＝依貸款與配置比例（計畫）；actual＝依記帳追蹤每人的實際持股。
     const basisKey='cashflow-basis-v1'; let flowBasis='plan'; try{if(localStorage.getItem(basisKey)==='actual') flowBasis='actual';}catch{}
     function calc(){
@@ -604,13 +643,14 @@
       const hasActual=allStocks().some(s=>hold.held(s.code).length);
       const useActual=flowBasis==='actual'&&hasActual;
       const P=useActual?Math.max(holders,hold.count,1):holders;
+      const sp=useActual?null:splitPlan(invest), main=Math.min(loanOwner(),P-1); // sp＝照分攤分頁的分法；main＝主帳戶（貸款人）
       const q=Array(12).fill(0), qg=Array(12).fill(0), q0=Array(12).fill(0), qg0=Array(12).fill(0), events=[], ownerNet=Array(P).fill(0), ownerGross=Array(P).fill(0); let fees=0;
       const priceOf=code=>{const r=closingPrices[code]||marketRecords[code]; return r?.price>0?r.price:0;};
       // 每單位的未來 12 個月配息：upcomingPayouts 以 1 股、預算＝股價計算，gross 就是每單位金額。
       const unitPlan=s=>{const p=priceOf(s.code); if(!p) return null;
         return upcomingPayouts(s,1,p).filter(x=>x.gross>0).map(x=>({month:x.date?+x.date.slice(5,7):x.month,ex:x.exDate?x.exDate.slice(5):null,per:x.gross}));};
       const addPay=(month,ex,parts)=>{ // parts＝[{o,gross}]，每人一筆
-        let g=0,f=0; parts.forEach(({o,gross})=>{const fee=CashflowCore.premiumOf(gross,1); g+=gross; f+=fee; if(o<P){ownerNet[o]+=gross-fee; ownerGross[o]+=gross;} if(o===0){q0[month-1]+=gross-fee; qg0[month-1]+=gross;}});
+        let g=0,f=0; parts.forEach(({o,gross})=>{const fee=CashflowCore.premiumOf(gross,1); g+=gross; f+=fee; if(o<P){ownerNet[o]+=gross-fee; ownerGross[o]+=gross;} if(o===main){q0[month-1]+=gross-fee; qg0[month-1]+=gross;}});
         fees+=f; q[month-1]+=g-f; qg[month-1]+=g; events.push({month,ex,gross:g,net:g-f,fee:f});};
       if(useActual){
         allStocks().filter(s=>hold.held(s.code).length).forEach(s=>{
@@ -618,14 +658,15 @@
           units.forEach(u=>addPay(u.month,u.ex,hold.held(s.code).map(a=>({o:a.o,gross:a.shares*u.per}))));
         });
       }else list.forEach((s,i)=>{
-        const budget=budgets[i], price=priceOf(s.code), units=unitPlan(s), T=planShares(budget,price);
-        const split=gross=>Array.from({length:holders},(_,o)=>({o,gross:gross/holders}));
-        if(units&&T!==null) units.forEach(u=>addPay(u.month,u.ex,split(T*u.per)));
-        else if(budget>0) s.months.forEach(month=>addPay(month,null,split(budget*(conservative.on?consYield():yieldOf(s))/s.months.length)));
+        const budget=budgets[i], price=priceOf(s.code), units=unitPlan(s);
+        // 每人各用自己分到的錢買（照分攤分頁的比例，沒設定時平分），買進手續費每人各自計算。
+        const W=sp?sp.w:Array(holders).fill(1/holders), T=price>0?W.map(w=>CashflowCore.buyShares(budget*w,price)):null;
+        if(units&&T) units.forEach(u=>addPay(u.month,u.ex,T.map((sh,o)=>({o,gross:sh*u.per}))));
+        else if(budget>0) s.months.forEach(month=>addPay(month,null,W.map((w,o)=>({o,gross:budget*w*(conservative.on?consYield():yieldOf(s))/s.months.length}))));
       });
       // 5 月所得稅（全戶合併）：補稅從 5 月扣，退稅加回 5 月；主帳戶依持有人 1 的股利占比分攤。
       const divGross=events.reduce((a,e)=>a+e.gross,0), tax=dividendTax(divGross); q[4]-=tax;
-      if(divGross>0) q0[4]-=tax*(ownerGross[0]||0)/divGross;
+      if(divGross>0) q0[4]-=tax*(ownerGross[main]||0)/divGross;
       const net=otherNetIncome();
       $('#taxNote').textContent='所得淨額（不含股利）約 '+(net/10000).toFixed(1)+' 萬；一年股利約 '+money(divGross)+'，5 月所得稅'+(Math.abs(tax)<1?'約 0':tax>0?'補約 '+money(tax):'退約 '+money(-tax))+'（合併／分開計稅取低）。';
       const tb=taxBreakdown(divGross), feeCount=events.filter(e=>e.fee>0).length;
@@ -635,27 +676,41 @@
       $('#monthlyPay').textContent=money(pay); $('#avgYield').textContent=(weighted*100).toFixed(2)+'%'; $('#annualPay').textContent=money(pay*12);
       $('#monthlyPay').title=lp.grace>0?'寬限期內只繳利息；寬限期後每月 '+money(payAfter):'';
       const names=Array.from({length:P},(_,o)=>useActual||hold.count?hold.name(o):'持有人 '+(o+1));
-      lastFlow={q,qg,q0,qg0,pay,payAfter,grace:lp.grace,events,fees,tax,useActual,hasActual,ownerNet,names};
+      lastFlow={q,qg,q0,qg0,pay,payAfter,grace:lp.grace,events,fees,tax,useActual,hasActual,ownerNet,names,sp,main,principal};
       document.querySelectorAll('#flowBasisToggle button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.basis==='actual')===useActual)));
       $('#flowBasisToggle').hidden=!hasActual;
       renderFlow();
       // 給「分析」分頁使用的本次試算結果（月付金用寬限期後的金額，grace＝寬限期月數）。
-      window.lastCalc={principal,reserve,invest,pay:payAfter,gracePay:lp.gracePay,grace:lp.grace,rate,n,weighted,divGross,fees,tax,annual};
+      window.lastCalc={principal,reserve,invest,pay:payAfter,gracePay:lp.gracePay,grace:lp.grace,rate,n,weighted,divGross,fees,tax,annual,
+        // 給「分攤」分頁：各檔配置比例、收盤價、未來 12 個月每股配息（units），以及任一檔的每股配息算法。
+        stocks:list.map((s,i)=>({code:s.code,name:s.name,weight:weights[i],price:priceOf(s.code),units:unitPlan(s),months:s.months,y:conservative.on?consYield():yieldOf(s)})),unitsOf:unitPlan};
       if(typeof renderInsight==='function'&&!$('#page-insight').hidden) renderInsight();
+      if(typeof window.renderSplit==='function'&&!$('#page-split').hidden) window.renderSplit();
       // 記帳頁開著時，股價、配息資料更新後跟著重畫（市值、離全年上限、自動配息）。
       if(typeof window.renderLedger==='function'&&!$('#page-ledger').hidden) window.renderLedger();
     }
     // 每人每月：平均每月配息（扣補充保費、未扣所得稅）與分攤的月付金；持有人 1 的帳戶扣房貸，其他人每月轉入分攤的金額。
     function renderPerMonth(pay){
       const el=$('#perMonth'); if(!el) return;
-      const {ownerNet=[],names=[],useActual}=lastFlow, P=ownerNet.length;
+      const {ownerNet=[],names=[],useActual,sp,main=0,principal=0}=lastFlow, P=ownerNet.length;
       el.hidden=P<2; if(P<2) return;
+      const nm=o=>escapeHTML(names[o]||'持有人 '+(o+1));
+      if(sp){
+        // 照分攤分頁：股利付房貸＝貸款人一個人付全部；每月轉帳＝每人負擔自己分到的錢 ÷ 貸款總額（不投入的部分算貸款人）。
+        const share=ownerNet.map((_,o)=>sp.mode==='div'?(o===main?pay:0):o===main?pay-sp.amt.reduce((a,v,j)=>j===main?a:a+(principal>0?pay*v/principal:0),0):(principal>0?pay*sp.amt[o]/principal:0));
+        el.innerHTML='<b>每人每月（照分攤分頁的分法）</b>'
+          +'<div class="plan-row head"><span>持有人</span><span>平均配息／負擔月付</span><span>差額</span></div>'
+          +ownerNet.map((v,o)=>{const net=v/12, d=net-share[o]; return '<div class="plan-row"><span>'+nm(o)+'</span><span>'+money(net)+'／'+money(share[o])+'</span><span class="'+(d>=0?'up':'down')+'">'+(d>=0?'+':'−')+money(Math.abs(d))+'</span></div>';}).join('')
+          +'<small>'+(sp.mode==='div'?nm(main)+'的股利付全部房貸，其他人的股利自己留。':nm(main)+'的帳戶扣房貸，其他人每月轉入自己負擔的金額。')+'分法在「分攤」分頁設定。平均值僅供參考；未扣 5 月所得稅。</small>';
+        return;
+      }
       const share=pay/P, rows=useActual?ownerNet.map((v,o)=>({name:names[o]||'持有人 '+(o+1),net:v/12})):[{name:'每人',net:(ownerNet[0]||0)/12}];
       el.innerHTML='<b>每人每月'+(useActual?'（實際持股）':'（'+P+' 人平分）')+'</b>'
         +'<div class="plan-row head"><span>持有人</span><span>平均配息／分攤月付</span><span>差額</span></div>'
         +rows.map(r=>'<div class="plan-row"><span>'+escapeHTML(r.name)+'</span><span>'+money(r.net)+'／'+money(share)+'</span><span class="'+(r.net>=share?'up':'down')+'">'+(r.net>=share?'+':'−')+money(Math.abs(r.net-share))+'</span></div>').join('')
-        +'<small>'+escapeHTML(names[0]||'持有人 1')+'的帳戶扣房貸，其他人每月各轉入 '+money(share)+'。配息是每月或每季入帳、金額不固定，平均值僅供參考；未扣 5 月所得稅。</small>';
+        +'<small>'+nm(main)+'的帳戶扣房貸，其他人每月各轉入 '+money(share)+'。配息是每月或每季入帳、金額不固定，平均值僅供參考；未扣 5 月所得稅。</small>';
     }
+
     // 摘要卡片（預估每月配息、每月現金流餘額、年度配息總額）：跟著圖表的「已扣／不扣」切換。
     function renderSummary(q,pay){
       const {fees=0,tax=0}=lastFlow, annual=q.reduce((a,v)=>a+v,0), avg=annual/12, gap=avg-pay;
@@ -732,9 +787,10 @@
       // 主帳戶＝房貸扣款帳戶（持有人 1）。多人平分持股時，只有自己那一份股息進這個帳戶，差額要由其他人轉入。
       const mainView=flowView==='main';
       if(mainView){
-        q=lastFlow.useActual?(flowGross?lastFlow.qg0:lastFlow.q0):q.map(v=>v/holders);
+        q=lastFlow.useActual||lastFlow.sp?(flowGross?lastFlow.qg0:lastFlow.q0):q.map(v=>v/holders);
+        const mainName=lastFlow.names[lastFlow.main||0]||'持有人 '+((lastFlow.main||0)+1);
         const short=q.reduce((a,v)=>a+Math.max(0,pay-v),0), spare=q.reduce((a,v)=>a+Math.max(0,v-pay),0);
-        $('#flowSub').textContent=lastFlow.useActual?'主帳戶只收到'+(lastFlow.names[0]||'持有人 1')+'實際持股的股息（約 '+money(q.reduce((a,v)=>a+v,0)/12)+'／月），長條上的數字是「股息 − 月付金」。'+(q.reduce((a,v)=>a+Math.max(0,pay-v),0)>0?'全年約需從其他帳戶轉入 '+money(q.reduce((a,v)=>a+Math.max(0,pay-v),0))+'。':'每個月都夠付。'):(holders>1?'主帳戶只收到自己那 1/'+holders+' 的股息（約 '+money(q.reduce((a,v)=>a+v,0)/12)+'／月），':'只有 1 人持有，全部股息都進主帳戶，')
+        $('#flowSub').textContent=lastFlow.sp?'主帳戶只收到'+mainName+'分到的 '+(lastFlow.sp.amt[lastFlow.main]/10000).toLocaleString('zh-TW',{maximumFractionDigits:1})+' 萬的股息（照分攤分頁的分法，約 '+money(q.reduce((a,v)=>a+v,0)/12)+'／月），長條上的數字是「股息 − 月付金」。'+(short>0?(lastFlow.sp.mode==='div'?'不夠付的月份合計 '+money(short)+'，用其他月份多出來的 '+money(spare)+' 墊'+(spare>=short?'，全年還夠。':'，全年仍不夠。'):'全年約需從其他帳戶轉入 '+money(short)+'。'):'每個月都夠付，全年多出 '+money(spare)+'。'):lastFlow.useActual?'主帳戶只收到'+mainName+'實際持股的股息（約 '+money(q.reduce((a,v)=>a+v,0)/12)+'／月），長條上的數字是「股息 − 月付金」。'+(q.reduce((a,v)=>a+Math.max(0,pay-v),0)>0?'全年約需從其他帳戶轉入 '+money(q.reduce((a,v)=>a+Math.max(0,pay-v),0))+'。':'每個月都夠付。'):(holders>1?'主帳戶只收到自己那 1/'+holders+' 的股息（約 '+money(q.reduce((a,v)=>a+v,0)/12)+'／月），':'只有 1 人持有，全部股息都進主帳戶，')
           +'長條上的數字是「股息 − 月付金」。'+(short>0?'全年約需從其他帳戶轉入 '+money(short)+'。':'每個月都夠付，全年多出 '+money(spare)+'。');
         $('#flowLegend').innerHTML='<span><i class="dot"></i>主帳戶股息</span><span><i class="dot orange"></i>月付金（虛線）</span><span><i class="dot short"></i>不夠付、要轉入的月份</span>';
       }else{
@@ -744,8 +800,9 @@
       $('#flowSub').textContent+=grossNote;
       // Bars start from zero on a shared scale with the loan payment, so months can be compared with the dashed payment line.
       // 多人持有時，每月長條上方多一行灰色小字＝每人分到的金額（主帳戶圖本來就是單人，不另標）。
-      const perShow=!mainView&&holders>1;
+      const perShow=!mainView&&holders>1&&!lastFlow.sp; // 照分攤分頁分法時每人金額不同，不標灰字
       if(perShow) $('#flowLegend').innerHTML+='<span><b class="per-key">灰字</b>每人金額（'+holders+' 人平分）</span>';
+      if(!mainView&&lastFlow.sp) $('#flowSub').textContent+='每人持股照「分攤」分頁的分法（補充保費每人每筆判斷）。';
       const top=Math.max(...q,pay)*(perShow?1.4:1.2)||1, payAt=Math.min(100,pay/top*100);
       $('#bars').innerHTML=q.map((v,i)=>{const h=Math.max(0,Math.min(100,v/top*100));
         return '<div class="bar-col" title="'+months[i]+(mainView?' 主帳戶股息 ':' 配息 ')+money(v)+(perShow?'（每人 '+money(v/holders)+'）':'')+'／月付 '+money(pay)+(mainView?'／差額 '+(v>=pay?'+':'−')+money(Math.abs(v-pay)):'')+'"><div class="track">'
@@ -1022,6 +1079,7 @@
     setInterval(() => { if (!document.hidden&&!idleClosed) refreshYields(); }, 60 * 60 * 1000);
   </script>
   <script src="insight.js"></script>
+  <script src="投資-分攤.js"></script>
   <script src="ledger.js"></script>
 </body>
 </html>
