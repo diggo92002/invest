@@ -117,7 +117,6 @@
       .cashflow,.calendar{margin-top:8px}.month-row{gap:5px}.month{min-height:64px;padding:7px 6px}
       .foot{margin-top:10px;padding-top:8px}
     }
-    .idle-closed{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:24px;text-align:center}.idle-closed h1{margin:0;font-size:24px}.idle-closed p{margin:8px 0 0;color:var(--muted);font-size:14px;line-height:1.6}.idle-closed button{margin-top:18px;min-height:44px;padding:0 22px;border:0;border-radius:12px;background:var(--green);color:#fff;font-weight:700}
     /* 貸款試算輸入區：間距一律 1px */
     .card-loan .form-grid{gap:1px}.card-loan .field label{margin-bottom:1px}.card-loan .field input{min-height:0;padding:1px}.card-loan .cta{margin-top:1px}
     /* 所有輸入框：框內留白一律 1px */
@@ -1054,29 +1053,11 @@
       button.disabled=false; button.textContent='已更新 ✓ '+new Date().toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour12:false,hour:'2-digit',minute:'2-digit'});
       recalcTimer=setTimeout(()=>{button.textContent='重新計算現金流 ↗';},3000);
     });
-    // Idle auto-close. Browsers only let a page close windows its own script opened, so when
-    // window.close() is ignored the page is replaced by a blank screen that hides every amount.
-    // Time spent in another app or tab also counts; timers pause there, so recheck on return.
-    const idleLimit=3*60*1000;
-    let lastActive=Date.now(), idleClosed=false;
-    const markActive=()=>{if(!idleClosed) lastActive=Date.now();};
-    ['pointerdown','pointermove','keydown','wheel','touchstart','scroll','input'].forEach(type=>addEventListener(type,markActive,{capture:true,passive:true}));
-    function closeIfIdle(){
-      if(idleClosed||Date.now()-lastActive<idleLimit) return;
-      idleClosed=true;
-      try{window.close();}catch{}
-      document.title='已自動關閉｜現金流配息計畫';
-      document.body.innerHTML='<main class="idle-closed"><h1>已自動關閉</h1><p>超過 3 分鐘沒有操作，畫面已關閉以保護資料。你的設定都已保存。</p><button type="button" id="reopen">重新開啟</button></main>';
-      document.getElementById('reopen').addEventListener('click',()=>location.reload());
-    }
-    setInterval(closeIfIdle,10*1000);
-    document.addEventListener('visibilitychange',closeIfIdle);
-    addEventListener('pageshow',closeIfIdle);
-    addEventListener('focus',closeIfIdle);
+    // 閒置 3 分鐘自動關閉的功能已依使用者要求取消（2026-12-05）。
     showToday();
     renderStocks();
     refreshYields();
-    setInterval(() => { if (!document.hidden&&!idleClosed) refreshYields(); }, 60 * 60 * 1000);
+    setInterval(() => { if (!document.hidden) refreshYields(); }, 60 * 60 * 1000);
   </script>
   <script src="insight.js?v=20261205b"></script>
   <script src="投資-分攤.js?v=20261205b"></script>
