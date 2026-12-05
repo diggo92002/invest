@@ -114,7 +114,7 @@
           ${N > 1 ? '<details class="split-custom"><summary>個別調整（空白＝用「其他人各分」）</summary><div class="form-grid split-form">' + others + '</div></details>' : ''}
           <div class="split-bar" id="splitBar"></div>
         </article>
-        <article class="card"><div class="section-head"><div><h2>每人分多少、配多少</h2><p class="sub" id="splitDivSub"></p></div></div>
+        <article class="card"><div class="section-head"><div><h2>每人分多少、配多少</h2><p class="sub" id="splitDivSub"></p></div><div class="mode-toggle" id="splitCons" role="group" aria-label="試算方式" title="跟試算頁右上角的切換同步"><button type="button" data-cons="0">近一年實際</button><button type="button" data-cons="1">保守</button></div></div>
           <div class="table-scroll"><table class="ledger-table split-table" id="splitDiv"></table></div>
           <p class="sub split-note" id="splitDivNote"></p>
         </article>
@@ -156,8 +156,10 @@
 
     // 每人分多少、配多少
     const sum = f => rows.reduce((a, r, i) => a + f(r, i), 0);
-    $('#splitDivSub').textContent = actual ? '依記帳追蹤每人的實際股數，配息用試算頁的未來 12 個月預計配息。'
-      : '依試算頁的配置比例幫每人買股，配息用試算頁的未來 12 個月預計配息（已公告用公告金額，其餘推估）。';
+    const cons = window.getConservative ? window.getConservative() : { on: false, rate: 0 };
+    el.querySelectorAll('#splitCons button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.cons === '1') === cons.on)));
+    const yieldText = cons.on ? '配息用保守殖利率 ' + cons.rate + '% 推估（試算頁可改數字）。' : '配息用試算頁的未來 12 個月預計配息（已公告用公告金額，其餘推估）。';
+    $('#splitDivSub').textContent = (actual ? '依記帳追蹤每人的實際股數，' : '依試算頁的配置比例幫每人買股，') + yieldText;
     $('#splitDiv').innerHTML = '<thead><tr><th>持有人</th><th>' + (actual ? '買股成本' : '分到') + '</th><th>一年股利</th><th>扣 2.11%</th><th>一年實拿</th><th>每月平均</th></tr></thead><tbody>'
       + people.map((p, i) => { const r = rows[i];
         return '<tr' + (i === st.me ? ' class="split-me"' : '') + '><td>' + esc(p) + (i === st.me ? '<small>貸款人</small>' : i === st.spouse ? '<small>配偶</small>' : '') + '</td>'
@@ -233,7 +235,8 @@
     save(); render();
   });
   document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('#page-split [data-basis]'); if (!b) return;
+    const b = e.target.closest && e.target.closest('#page-split [data-basis], #page-split [data-cons]'); if (!b) return;
+    if (b.dataset.cons != null) { if (window.setConservative) window.setConservative(b.dataset.cons === '1'); return; } // calc() 會重畫分攤分頁
     st.basis = b.dataset.basis;
     save(); render();
   });
