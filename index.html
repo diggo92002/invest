@@ -202,6 +202,9 @@
     .people-row input{flex:1;min-width:0;font:inherit;font-size:15px;color:var(--ink);padding:4px 8px!important;border:1px solid var(--line);border-radius:8px}
     .people-actions{display:flex;align-items:center;gap:12px;margin-top:8px}
     .people-actions .pill-btn{border:0;background:var(--green);color:#fff;font:inherit;font-weight:800;border-radius:99px;padding:4px 16px;cursor:pointer}
+    /* 明細：四欄表格（未來一年預計配息含補充保費） */
+    .plan-row.four{grid-template-columns:1.2fr .9fr 1.5fr .8fr}.plan-row.four span:nth-child(3){text-align:right}
+    .plan-row.total{font-weight:800;border-bottom:0}
     /* 分攤分頁 */
     .split-grid .split-set{grid-column:1/-1}
     .split-grid .table-scroll{overflow-x:auto}
@@ -345,6 +348,8 @@
         divValue.title=ann?'除息 '+(ann.exDate?ymd(ann.exDate):'—')+'・'+(ann.date?ymd(ann.date):'—')+' 發放':'還沒公告，下方金額為推估';
         const nextPay=card.querySelector('.next-pay');
         nextPay.textContent=plan.length?'下次 '+(plan[0].exDate?'除息 '+ymd(plan[0].exDate)+'・':'')+payDay(plan[0])+' '+amt(plan[0])+(per(plan[0])?'（'+per(plan[0])+'）':''):'';
+        // 這一期全部持有人合計扣多少補充保費（每人每筆滿 2 萬整筆扣 2.11%）
+        const premOf=x=>x.gross==null?null:perSh&&shares?perSh.reduce((a,n)=>a+CashflowCore.premiumOf(x.gross*n/shares,1),0):x.gross-(x.net??x.gross);
         nextPay.classList.toggle('over',!!plan.length&&(perSh?perOf(plan[0])>=premiumThreshold:over(plan[0])));
         // 淡黃色看「下一個除息日」（要在除息日前持有才領得到）；已除息、還沒發放的那期不算。
         {const t=taipeiToday(), pad=n=>String(n).padStart(2,'0');
@@ -419,9 +424,10 @@
         const row=(cells,cls='')=>'<div class="plan-row'+cls+'">'+cells.map(c=>'<span>'+escapeHTML(c)+'</span>').join('')+'</div>';
         card.querySelector('.price-note').innerHTML=
           (plan.length?'<b>未來一年預計配息'+(perSh?'（照分攤分頁的分法）':holders>1?'（'+holders+' 人平分）':'')+'</b>'
-            +row(['發放日','除息日','金額'+(perSh?'（'+pName(topO)+'）':holders>1?'（每人）':'')],' head')
-            +plan.map(x=>row([(x.date?ymd(x.date):payDay(x))+(x.announced?' 公告':' 推估'),x.exDate?ymd(x.exDate):'—',amt(x)+(per(x)?'（'+money(perOf(x))+'）':'')],perSh?(perOf(x)>=premiumThreshold?' over':''):over(x)?' over':'')).join('')
-            +'<small>紅色＝每人單筆滿 2 萬，扣 2.11% 補充保費（金額已扣）。「推估」＝還沒公告，日期照去年同一期，每單位金額照'+(estMode==='avg'?'近一年平均':'去年同一期')+'。</small>':'')
+            +row(['發放日','除息日','金額'+(perSh?'（'+pName(topO)+'）':holders>1?'（每人）':''),'扣 2.11%'],' head four')
+            +plan.map(x=>row([(x.date?ymd(x.date):payDay(x))+(x.announced?' 公告':' 推估'),x.exDate?ymd(x.exDate):'—',amt(x)+(per(x)?'（'+money(perOf(x))+'）':''),premOf(x)==null?'—':money(premOf(x))],(perSh?(perOf(x)>=premiumThreshold?' over':''):over(x)?' over':'')+' four')).join('')
+            +row(['一年合計','',plan.some(x=>x.gross!=null)?money(plan.reduce((a,x)=>a+(x.gross||0),0)-plan.reduce((a,x)=>a+(premOf(x)||0),0)):'—',money(plan.reduce((a,x)=>a+(premOf(x)||0),0))],' four total')
+            +'<small>金額＝全部持有人合計（已扣補充保費），括號是'+(perSh?pName(topO):'每人')+'扣之前的金額；「扣 2.11%」＝這一期全部人合計被扣的補充保費。紅色＝有人單筆滿 2 萬。「推估」＝還沒公告，日期照去年同一期，每單位金額照'+(estMode==='avg'?'近一年平均':'去年同一期')+'。</small>':'')
           // 補充保費上限（表格）
           +(capShares===null?'':'<b>不被扣補充保費的上限</b>'
             +row(['項目','依據','每人'],' head')
@@ -594,7 +600,7 @@
       const signed=v=>(v<0?'−':'')+money(Math.abs(v));
       return '<b>補充保費 2.11%</b>'
         +r('規則','每人單筆滿 2 萬，整筆扣 2.11%')
-        +r('一年會被扣的次數',feeCount+'／'+paidCount+' 次'+(holders>1?'（'+holders+' 人平分後判斷）':''))
+        +r('一年會被扣的次數',feeCount+'／'+paidCount+' 次'+(holders>1?'（每人每筆分開判斷）':''))
         +r('合計',money(fees),' total')
         +'<b>5 月所得稅（'+(t.useCombined?'合併計稅較低，採用':'分開計稅較低，採用')+'）</b>'
         +r('所得淨額（不含股利）',w(t.other))
