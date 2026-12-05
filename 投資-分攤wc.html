@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>房貸分攤 wc</title>
+<script src="font-size.js"></script>
+<style>
+  :root{--green:#1b6b4b;--bg:#f7f6f1;--card:#fff;--ink:#17231d;--muted:#6c786f;--line:#e5e7df;--lime:#cbe76b;--mint:#dff2e5;--orange:#e98a58}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;line-height:1.6}
+  header{background:var(--green);color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+  header h1{margin:0;font-size:20px}
+  header p{margin:2px 0 0;font-size:13px;opacity:.85}
+  header a{color:#fff}
+  header .zoom-ctl button{border-color:#fff}
+  header .zoom-ctl button[aria-pressed=true]{background:var(--lime);border-color:var(--lime);color:var(--ink)}
+  main{max-width:960px;margin:0 auto;padding:16px;display:grid;gap:14px}
+  main>*{min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  h2{margin:0 0 4px;font-size:17px;color:var(--green)}
+  .sub{margin:0 0 10px;color:var(--muted);font-size:13px}
+  .form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+  label{display:flex;flex-direction:column;font-size:13px;color:var(--muted);gap:2px}
+  label.key{color:var(--green);font-weight:700}
+  label.key input{border-color:var(--green)}
+  input,select{font:inherit;color:var(--ink);padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  input:focus,select:focus{outline:2px solid var(--green);outline-offset:-1px}
+  table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+  th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  th{color:var(--muted);font-weight:600;font-size:12px}
+  tfoot td{font-weight:700;border-bottom:none}
+  .me{background:var(--mint)}
+  .tag{display:inline-block;padding:0 6px;border-radius:6px;font-size:11px;font-weight:700;margin-left:4px;vertical-align:middle}
+  .tag-me{background:var(--green);color:#fff}
+  .tag-warn{background:var(--orange);color:#fff}
+  .tag-ok{background:var(--mint);color:var(--green)}
+  .scroll{overflow-x:auto}
+  .verdict{font-size:20px;font-weight:700;margin:0 0 10px}
+  .verdict.ok{color:var(--green)}
+  .verdict.bad{color:var(--orange)}
+  .plus{color:var(--green)}
+  .minus{color:var(--orange)}
+  .note{font-size:12px;color:var(--muted);margin-top:8px}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:14px;margin:4px 0 10px}
+  .flow span{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:3px 10px}
+  .flow i{font-style:normal;color:var(--muted)}
+  ol{margin:0;padding-left:22px}
+  li{margin:8px 0}
+  li b{color:var(--green)}
+  @media(max-width:600px){main{padding:10px}.card{padding:12px}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>房貸分攤 wc</h1>
+  <p>房貸全部由貸款人的股利付，其他人分到的錢自己買股、股利自己留，不用轉來轉去。<a href="index.html">回試算頁</a></p></div>
+  <div data-zoom-slot></div>
+</header>
+<main>
+  <section class="card">
+    <h2>設定</h2>
+    <p class="sub" id="srcNote"></p>
+    <div class="form">
+      <label class="key">其他人各分多少（萬元）<input id="each" type="number" min="0" step="1" inputmode="decimal" placeholder="例：95"></label>
+      <label>貸款人<select id="me"></select></label>
+      <label>投入金額（萬元）<input id="invest" type="number" min="0" step="1" inputmode="decimal"></label>
+      <label>每月房貸<input id="pay" type="number" min="0" step="1" inputmode="numeric"></label>
+      <label>殖利率（%）<input id="yield" type="number" min="0" max="30" step="0.01" inputmode="decimal"></label>
+      <label>買幾檔<input id="funds" type="number" min="1" max="20" step="1"></label>
+      <label>每檔一年配幾次<select id="times"><option value="12">12（月配）</option><option value="4">4（季配）</option><option value="2">2（半年配）</option><option value="1">1（年配）</option></select></label>
+    </div>
+    <p class="note">貸款人分到「投入金額 − 其他人合計」。股利＝本金 × 殖利率，平均分在各檔；每人每檔單次股利滿 2 萬，整筆扣 2.11% 補充保費。人數與名字跟記帳頁的「持有人」相同。設定只存在這台電腦的瀏覽器。</p>
+  </section>
+
+  <section class="card">
+    <h2>每人分多少、配多少</h2>
+    <div class="scroll"><table id="divTable"></table></div>
+    <p class="note" id="divNote"></p>
+  </section>
+
+  <section class="card">
+    <h2>貸款人的股利夠不夠付房貸</h2>
+    <div class="flow"><span>貸款人的股利</span><i>→</i><span>入帳到房貸扣款帳戶</span><i>→</i><span>銀行自動扣房貸</span></div>
+    <p class="verdict" id="verdict"></p>
+    <div class="scroll"><table id="payTable"></table></div>
+    <p class="note" id="payNote"></p>
+  </section>
+
+  <section class="card">
+    <h2>要不要繳贈與稅</h2>
+    <p class="sub" id="giftSub"></p>
+    <div class="scroll"><table id="giftTable"></table></div>
+    <p class="note" id="giftNote"></p>
+  </section>
+
+  <section class="card">
+    <h2>怎麼做</h2>
+    <ol>
+      <li><b>配息入帳帳戶設成房貸扣款帳戶。</b>貸款人的證券戶「配息入帳帳戶」改成扣房貸的那個銀行帳戶，股利一進來就直接扣房貸，不用自己轉。</li>
+      <li><b>其他人的錢同一年匯完。</b>從貸款人的帳戶匯到每個人自己的證券交割帳戶，備註寫「贈與」，存摺紀錄留著。</li>
+      <li><b>每人自己買股、股利自己留。</b>其他人不用轉錢給貸款人。</li>
+      <li><b>每年 5 月所得稅。</b>從貸款人帳戶每月多出來的錢付。</li>
+      <li><b>股利變少的月份。</b>先用扣款帳戶裡不投入的錢墊。</li>
+    </ol>
+    <p class="note">以上是一般情況，實際以國稅局說法為準。不確定時，可以打國稅局免付費電話 0800-000-321 問。</p>
+  </section>
+</main>
+
+<script src="calc-core.js"></script>
+<script>
+(function(){
+  const $=s=>document.querySelector(s);
+  const num=v=>{const n=Number(String(v??'').replace(/,/g,''));return Number.isFinite(n)?n:0;};
+  const money=v=>Math.round(v).toLocaleString('zh-TW');
+  const signed=v=>(v>=0?'+':'−')+money(Math.abs(v));
+  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const read=k=>{try{return JSON.parse(localStorage.getItem(k)||'null');}catch{return null;}};
+  const today=()=>new Date(Date.now()+8*3600e3).toISOString().slice(0,10); // 台北日期
+  const {premiumRate,premiumThreshold}=CashflowCore;
+  const GIFT_FREE=2440000; // 贈與稅免稅額：每位贈與人每年 244 萬
+
+  const ledger=read('cashflow-ledger-v1')||{};
+  const trial=read('cashflow-loan-v1')||{};
+  const holders=(()=>{const v=Number(localStorage.getItem('cashflow-holders-v1'));return Number.isInteger(v)&&v>=1&&v<=10?v:4;})();
+  const people=Array.isArray(ledger.prefs?.people)&&ledger.prefs.people.length?ledger.prefs.people:Array.from({length:holders},(_,i)=>'持有人 '+(i+1));
+  const N=people.length;
+  // 分攤頁設定的身分（配偶不算贈與）
+  const roles=(read('cashflow-split-v1')||{}).roles;
+
+  // 月付金：記帳頁有實際貸款就用它（含利率變動、寬限期），否則用試算頁。
+  function ledgerPay(){
+    const L=ledger.loan||{}, amount=num(L.amount)*10000, n=Math.round(num(L.years)*12);
+    if(!amount||!n||!/^\d{4}-\d{2}-\d{2}$/.test(L.date||'')) return null;
+    const [y,m,d]=L.date.split('-').map(Number);
+    const payDay=Math.min(31,Math.max(1,Math.round(num(L.payDay))||d)), grace=Math.max(0,Math.round(num(L.grace)));
+    const changes=(ledger.rates||[]).filter(r=>r&&r.date&&Number.isFinite(+r.rate)).sort((a,b)=>a.date<b.date?-1:1);
+    const rateAt=date=>{let r=num(L.rate);changes.forEach(c=>{if(c.date<=date) r=+c.rate;});return r;};
+    const now=today(); let bal=amount;
+    for(let k=1;k<=n;k++){
+      const last=new Date(Date.UTC(y,m-1+k+1,0)).getUTCDate();
+      const date=new Date(Date.UTC(y,m-1+k,Math.min(payDay,last))).toISOString().slice(0,10);
+      const r=rateAt(date)/100/12, interest=bal*r, left=n-k+1;
+      const pay=k<=grace?interest:r?bal*r/(1-Math.pow(1+r,-left)):bal/left;
+      if(date>now) return {pay,src:'記帳頁的實際貸款'};
+      bal-=pay-interest;
+    }
+    return null;
+  }
+  function trialPay(){
+    const principal=num(trial.principal), rate=num(trial.rate)/100/12, n=Math.round(num(trial.years)*12);
+    if(!principal||!n) return null;
+    const lp=CashflowCore.loanPayments(principal,rate,n,num(trial.grace)*12);
+    return {pay:lp.grace>0?lp.gracePay:lp.pay,src:'試算頁的貸款'};
+  }
+  const autoPay=ledgerPay()||trialPay();
+  const autoInvest=num(trial.principal)>0?(num(trial.principal)-num(trial.reserve))/10000:0;
+  const reserveWan=num(trial.reserve)/10000;
+
+  // 本頁設定
+  const key='cashflow-splitwc-v1';
+  const saved=read(key)||{};
+  const pos=v=>num(v)>0?num(v):null;
+  const st={
+    each:num(saved.each)>=0?num(saved.each):0,
+    me:Number.isInteger(saved.me)&&saved.me<N?saved.me:0,
+    invest:pos(saved.invest), pay:pos(saved.pay),
+    yield:pos(saved.yield)??10,
+    funds:Number.isInteger(saved.funds)&&saved.funds>=1?saved.funds:3,
+    times:[12,4,2,1].includes(saved.times)?saved.times:4
+  };
+  const save=()=>{try{localStorage.setItem(key,JSON.stringify(st));}catch{}};
+
+  const meSel=$('#me');
+  meSel.innerHTML=people.map((p,i)=>'<option value="'+i+'">'+esc(p)+'</option>').join('');
+  meSel.value=st.me;
+  $('#each').value=st.each||'';
+  $('#invest').value=st.invest??''; $('#invest').placeholder=autoInvest?String(autoInvest):'輸入投入金額';
+  $('#pay').value=st.pay??''; $('#pay').placeholder=autoPay?String(Math.round(autoPay.pay)):'輸入每月房貸';
+  $('#yield').value=st.yield; $('#funds').value=st.funds; $('#times').value=st.times;
+  $('#srcNote').textContent=(autoInvest?'投入金額自動取試算頁（貸款本金 − 不投入）。':'')+(autoPay?'每月房貸自動取'+autoPay.src+'。':'')+'空白就用自動值，填了就用你填的。';
+
+  function render(){
+    const invest=(st.invest??autoInvest)*10000, pay=st.pay??(autoPay?autoPay.pay:0);
+    const y=st.yield/100, payouts=st.funds*st.times;
+    const eachAmt=st.each*10000, othersTotal=eachAmt*(N-1), short=othersTotal>invest;
+    const amt=people.map((_,i)=>i===st.me?Math.max(0,invest-othersTotal):eachAmt);
+    const rows=amt.map(a=>{
+      const year=a*y, per=payouts?year/payouts:0, prem=per>=premiumThreshold?year*premiumRate:0;
+      return {a,year,per,prem,net:year-prem};
+    });
+    const sum=k=>rows.reduce((s,r)=>s+r[k],0);
+
+    // 每人分多少、配多少
+    $('#divTable').innerHTML='<thead><tr><th>持有人</th><th>分到</th><th>一年股利</th><th>每次股利（每檔）</th><th>扣 2.11%</th><th>一年實拿</th><th>每月平均實拿</th></tr></thead><tbody>'
+      +people.map((p,i)=>{const r=rows[i];return '<tr'+(i===st.me?' class="me"':'')+'><td>'+esc(p)+(i===st.me?'<span class="tag tag-me">貸款人</span>':'')+'</td>'
+        +'<td>'+money(r.a)+'</td><td>'+money(r.year)+'</td>'
+        +'<td>'+money(r.per)+(r.prem?'<span class="tag tag-warn">滿 2 萬</span>':'')+'</td>'
+        +'<td>'+(r.prem?money(r.prem):'0')+'</td><td>'+money(r.net)+'</td><td>'+money(r.net/12)+'</td></tr>';}).join('')
+      +'</tbody><tfoot><tr><td>合計</td><td>'+money(sum('a'))+'</td><td>'+money(sum('year'))+'</td><td></td><td>'+money(sum('prem'))+'</td><td>'+money(sum('net'))+'</td><td>'+money(sum('net')/12)+'</td></tr></tfoot>';
+    const capWan=y>0?premiumThreshold*payouts/y/10000:0;
+    $('#divNote').innerHTML=(short?'<b class="minus">其他人合計超過投入金額，請調低「其他人各分多少」。</b>':'')
+      +'照現在的設定，每人本金超過約 '+(Math.floor(capWan*10)/10).toLocaleString('zh-TW')+' 萬，每次股利就會滿 2 萬被扣。每月平均＝一年實拿 ÷ 12，實際每月多少看各檔的配息月份。';
+
+    // 夠不夠付房貸
+    const me=rows[st.me];
+    const income=CashflowCore.otherNetIncome(num(trial.incomeA),num(trial.incomeB),num(trial.family)||2,num(trial.elders));
+    const tax=num(trial.incomeA)||num(trial.incomeB)?Math.max(0,CashflowCore.dividendTax(sum('year'),income)):null;
+    const left1=me.net-pay*12, left2=tax===null?null:left1-tax;
+    const ok=(left2??left1)>=0;
+    $('#verdict').className='verdict '+(ok?'ok':'bad');
+    $('#verdict').textContent=!pay?'尚無每月房貸金額':ok?'夠付，一年還多 '+money(left2??left1):'不夠付，一年少 '+money(-(left2??left1))+'（每月約 '+money(-(left2??left1)/12)+'）';
+    const line=(t,v,cls,m)=>'<tr><td>'+t+'</td><td class="'+(cls||'')+'">'+v+'</td><td class="'+(cls||'')+'">'+(m??'')+'</td></tr>';
+    $('#payTable').innerHTML='<thead><tr><th>項目</th><th>一年</th><th>每月</th></tr></thead><tbody>'
+      +line(esc(people[st.me])+' 的股利（扣 2.11% 後）',money(me.net),'',money(me.net/12))
+      +line('房貸',money(-pay*12).replace('-','−'),'minus',money(-pay).replace('-','−'))
+      +line('<b>付完房貸剩下</b>','<b>'+signed(left1)+'</b>',left1>=0?'plus':'minus','<b>'+signed(left1/12)+'</b>')
+      +(tax===null?'':line('5 月股利所得稅（全家合併）',money(-tax).replace('-','−'),'minus',money(-tax/12).replace('-','−'))
+        +line('<b>再付完所得稅剩下</b>','<b>'+signed(left2)+'</b>',left2>=0?'plus':'minus','<b>'+signed(left2/12)+'</b>'))
+      +'</tbody>';
+    const breakEven=me.a>0?pay*12/(me.a*(me.prem?1-premiumRate:1))*100:0;
+    $('#payNote').textContent=(tax===null?'試算頁沒填所得，所以沒算所得稅。':'所得稅依試算頁的家庭所得估算，全家股利合併計算（8.5% 抵減與 28% 分開計稅取低）。')
+      +(me.a>0&&pay?'貸款人的殖利率掉到 '+breakEven.toFixed(2)+'% 以下，股利就不夠付房貸。':'')
+      +(reserveWan>0?'不投入的 '+reserveWan.toLocaleString('zh-TW')+' 萬留在扣款帳戶，可以當備用金。':'');
+
+    // 贈與稅：房貸全由貸款人付，等於把其他人分到的錢送給他們；配偶不算。
+    const isSpouse=i=>Array.isArray(roles)&&roles.length===N&&roles[i]==='spouse';
+    const counted=people.map((_,i)=>i!==st.me&&!isSpouse(i));
+    const giftSum=amt.reduce((s,a,i)=>counted[i]?s+a:s,0), over=giftSum>GIFT_FREE, hasSpouse=people.some((_,i)=>i!==st.me&&isSpouse(i));
+    $('#giftSub').textContent='房貸全部由 '+people[st.me]+' 付，等於把其他人分到的錢送給他們。一個人一年送出去的錢，加起來超過 244 萬就要繳贈與稅；給配偶的不算。';
+    $('#giftTable').innerHTML='<thead><tr><th>持有人</th><th>分到</th><th>算不算贈與</th></tr></thead><tbody>'
+      +people.map((p,i)=>i===st.me?'':'<tr><td>'+esc(p)+'</td><td>'+money(amt[i])+'</td><td>'+(isSpouse(i)?'不算（夫妻之間免稅）':'算')+'</td></tr>').join('')
+      +'</tbody><tfoot><tr><td>要算的合計 '+(over?'<span class="tag tag-warn">超過 244 萬</span>':'<span class="tag tag-ok">未超過 244 萬</span>')+'</td><td>'+money(giftSum)+'</td><td></td></tr></tfoot>';
+    $('#giftNote').textContent=(hasSpouse?'':'誰是配偶，照「房貸分攤」頁的身分設定；那頁沒設定的話，這裡每個人都先算進去。')
+      +(over?'合計超過 244 萬：可以分兩年給，或超過的部分由配偶用自己的 244 萬額度給，或簽借據改成借款。':'合計沒超過，不用繳贈與稅，也不用簽借據。');
+  }
+
+  const bind=(id,fn)=>$(id).addEventListener('input',e=>{fn(e.target.value);save();render();});
+  bind('#each',v=>{st.each=num(v)>0?num(v):0;});
+  bind('#invest',v=>{st.invest=pos(v);});
+  bind('#pay',v=>{st.pay=pos(v);});
+  bind('#yield',v=>{if(num(v)>0) st.yield=num(v);});
+  bind('#funds',v=>{const n=Math.round(num(v));if(n>=1&&n<=20) st.funds=n;});
+  $('#times').addEventListener('change',e=>{st.times=+e.target.value;save();render();});
+  meSel.addEventListener('change',()=>{st.me=+meSel.value;save();render();});
+  render();
+})();
+</script>
+</body>
+</html>
