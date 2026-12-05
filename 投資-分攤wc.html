@@ -65,6 +65,7 @@
     <div class="form">
       <label class="key">其他人各分多少（萬元）<input id="each" type="number" min="0" step="1" inputmode="decimal" placeholder="例：95"></label>
       <label>貸款人<select id="me"></select></label>
+      <label>配偶<select id="spouse"></select></label>
       <label>投入金額（萬元）<input id="invest" type="number" min="0" step="1" inputmode="decimal"></label>
       <label>每月房貸<input id="pay" type="number" min="0" step="1" inputmode="numeric"></label>
       <label>殖利率（%）<input id="yield" type="number" min="0" max="30" step="0.01" inputmode="decimal"></label>
@@ -126,8 +127,9 @@
   const holders=(()=>{const v=Number(localStorage.getItem('cashflow-holders-v1'));return Number.isInteger(v)&&v>=1&&v<=10?v:4;})();
   const people=Array.isArray(ledger.prefs?.people)&&ledger.prefs.people.length?ledger.prefs.people:Array.from({length:holders},(_,i)=>'持有人 '+(i+1));
   const N=people.length;
-  // 分攤頁設定的身分（配偶不算贈與）
+  // 預設的配偶：沿用分攤頁的身分設定（第一個選「配偶」的人）
   const roles=(read('cashflow-split-v1')||{}).roles;
+  const defaultSpouse=Array.isArray(roles)&&roles.length===N?roles.indexOf('spouse'):-1;
 
   // 月付金：記帳頁有實際貸款就用它（含利率變動、寬限期），否則用試算頁。
   function ledgerPay(){
@@ -168,13 +170,19 @@
     invest:pos(saved.invest), pay:pos(saved.pay),
     yield:pos(saved.yield)??10,
     funds:Number.isInteger(saved.funds)&&saved.funds>=1?saved.funds:3,
-    times:[12,4,2,1].includes(saved.times)?saved.times:4
+    times:[12,4,2,1].includes(saved.times)?saved.times:4,
+    spouse:Number.isInteger(saved.spouse)&&saved.spouse>=-1&&saved.spouse<N?saved.spouse:defaultSpouse  // -1＝沒有配偶
   };
   const save=()=>{try{localStorage.setItem(key,JSON.stringify(st));}catch{}};
 
   const meSel=$('#me');
   meSel.innerHTML=people.map((p,i)=>'<option value="'+i+'">'+esc(p)+'</option>').join('');
   meSel.value=st.me;
+  const spSel=$('#spouse');
+  const fillSpouse=()=>{if(st.spouse===st.me) st.spouse=-1;
+    spSel.innerHTML='<option value="-1">無</option>'+people.map((p,i)=>i===st.me?'':'<option value="'+i+'">'+esc(p)+'</option>').join('');
+    spSel.value=st.spouse;};
+  fillSpouse();
   $('#each').value=st.each||'';
   $('#invest').value=st.invest??''; $('#invest').placeholder=autoInvest?String(autoInvest):'輸入投入金額';
   $('#pay').value=st.pay??''; $('#pay').placeholder=autoPay?String(Math.round(autoPay.pay)):'輸入每月房貸';
@@ -225,14 +233,14 @@
       +(reserveWan>0?'不投入的 '+reserveWan.toLocaleString('zh-TW')+' 萬留在扣款帳戶，可以當備用金。':'');
 
     // 贈與稅：房貸全由貸款人付，等於把其他人分到的錢送給他們；配偶不算。
-    const isSpouse=i=>Array.isArray(roles)&&roles.length===N&&roles[i]==='spouse';
+    const isSpouse=i=>i===st.spouse;
     const counted=people.map((_,i)=>i!==st.me&&!isSpouse(i));
     const giftSum=amt.reduce((s,a,i)=>counted[i]?s+a:s,0), over=giftSum>GIFT_FREE, hasSpouse=people.some((_,i)=>i!==st.me&&isSpouse(i));
     $('#giftSub').textContent='房貸全部由 '+people[st.me]+' 付，等於把其他人分到的錢送給他們。一個人一年送出去的錢，加起來超過 244 萬就要繳贈與稅；給配偶的不算。';
     $('#giftTable').innerHTML='<thead><tr><th>持有人</th><th>分到</th><th>算不算贈與</th></tr></thead><tbody>'
       +people.map((p,i)=>i===st.me?'':'<tr><td>'+esc(p)+'</td><td>'+money(amt[i])+'</td><td>'+(isSpouse(i)?'不算（夫妻之間免稅）':'算')+'</td></tr>').join('')
       +'</tbody><tfoot><tr><td>要算的合計 '+(over?'<span class="tag tag-warn">超過 244 萬</span>':'<span class="tag tag-ok">未超過 244 萬</span>')+'</td><td>'+money(giftSum)+'</td><td></td></tr></tfoot>';
-    $('#giftNote').textContent=(hasSpouse?'':'誰是配偶，照「房貸分攤」頁的身分設定；那頁沒設定的話，這裡每個人都先算進去。')
+    $('#giftNote').textContent=(hasSpouse?'':'設定裡「配偶」選「無」，所以每個人都算進去；有配偶的話請在設定裡選。')
       +(over?'合計超過 244 萬：可以分兩年給，或超過的部分由配偶用自己的 244 萬額度給，或簽借據改成借款。':'合計沒超過，不用繳贈與稅，也不用簽借據。');
   }
 
@@ -243,7 +251,8 @@
   bind('#yield',v=>{if(num(v)>0) st.yield=num(v);});
   bind('#funds',v=>{const n=Math.round(num(v));if(n>=1&&n<=20) st.funds=n;});
   $('#times').addEventListener('change',e=>{st.times=+e.target.value;save();render();});
-  meSel.addEventListener('change',()=>{st.me=+meSel.value;save();render();});
+  meSel.addEventListener('change',()=>{st.me=+meSel.value;fillSpouse();save();render();});
+  spSel.addEventListener('change',()=>{st.spouse=+spSel.value;save();render();});
   render();
 })();
 </script>
