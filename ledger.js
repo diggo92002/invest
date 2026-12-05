@@ -389,9 +389,11 @@
     const rein = event.target.closest('[data-reinvest]');
     if (rein) {
       const x = data.dividends.find(d => d.id === rein.dataset.reinvest); if (!x) return;
-      const total = data.dividends.filter(d => d.code === x.code && d.date === x.date).reduce((a, d) => a + netOf(d), 0);
-      const input = $('#reinvestAmt'); if (!input) return;
-      input.value = String(Math.round(total)); input.dispatchEvent(new Event('input', { bubbles: true }));
+      // 同一天、同一檔，每個人自己的實領配息，分別填進股利再投入各人的區塊（貸款人的區塊不顯示）
+      const byOwner = {};
+      data.dividends.filter(d => d.code === x.code && d.date === x.date).forEach(d => { const o = ownerOf(d); byOwner[o] = (byOwner[o] || 0) + netOf(d); });
+      if (typeof window.setReinvestAmounts !== 'function') return;
+      window.setReinvestAmounts(byOwner);
       showPage('calc'); setTimeout(() => document.querySelector('.card-reinvest')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
       return;
     }
@@ -589,7 +591,7 @@
       : '<div class="ledger-row"><span>' + escapeHTML(x.date) + '</span>' + tag(x) + '<strong>' + escapeHTML(x.code) + '</strong>'
         + (x.auto ? '<span class="auto-tag" title="除息日 ' + escapeHTML(x.exDate || '') + '・' + num(x.shares) + ' 股 × ' + num(x.perUnit) + ' 元">' + (x.edited ? '自動・已改' : '自動') + '</span>' : '')
         + '<span>' + money(num(x.amount)) + '</span><span>保費 ' + num(x.premium) + '</span><span>匯費 ' + feeOf(x) + '</span><span>入帳 ' + money(netOf(x)) + '</span>'
-        + '<button type="button" class="link-btn" data-reinvest="' + x.id + '" title="把這次 ' + escapeHTML(x.code) + ' 配息（同一天全部持有人合計的入帳金額）帶到試算頁的股利再投入試算">再投入</button><button type="button" class="link-btn row-edit" data-edit="' + x.id + '">編輯</button><button type="button" class="row-del" data-del="dividends:' + x.id + '" aria-label="刪除">×</button></div>');
+        + '<button type="button" class="link-btn" data-reinvest="' + x.id + '" title="把這次 ' + escapeHTML(x.code) + ' 配息（同一天全部持有人合計的入帳金額）帶到試算頁的股利再投入試算（每人填進自己的區塊）">再投入</button><button type="button" class="link-btn row-edit" data-edit="' + x.id + '">編輯</button><button type="button" class="row-del" data-del="dividends:' + x.id + '" aria-label="刪除">×</button></div>');
   }
 
   window.renderLedger = renderLedger;
