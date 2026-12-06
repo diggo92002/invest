@@ -6,7 +6,7 @@
   <script>/* iPhone／iPad：點輸入框不自動放大、打完不會卡在放大狀態（iOS 仍可兩指縮放） */
     if(/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))document.querySelector('meta[name=viewport]').content='width=device-width, initial-scale=1.0, maximum-scale=1.0';</script>
   <title>現金流配息計畫｜貸款還款儀表板</title>
-  <script src="font-size.js?v=20261206f"></script>
+  <script src="font-size.js?v=20261206g"></script>
   <meta name="description" content="把季度配息排成每月現金流，檢查是否足以支應貸款月付金。" />
   <style>
     :root{--ink:#17231d;--muted:#6c786f;--paper:#f7f6f1;--card:#fff;--line:#e5e7df;--green:#1b6b4b;--mint:#dff2e5;--lime:#cbe76b;--orange:#e98a58;--shadow:0 18px 50px rgba(20,48,32,.08)}
@@ -223,7 +223,7 @@
     /* 標的卡片：每人小表 */
     .pp-table{width:100%;border-collapse:collapse;font-size:12px;font-weight:700;margin-top:2px;font-variant-numeric:tabular-nums}
     .pp-table th{font-weight:700;color:var(--muted);text-align:left;padding:2px 4px;border-bottom:1px solid var(--line)}
-    .pp-table th,.pp-table td:nth-child(n+2){white-space:nowrap}.pp-table td{padding:3px 4px;border-bottom:1px dashed var(--line);color:var(--ink);vertical-align:top}
+    .pp-table td:nth-child(n+2){white-space:nowrap}.pp-table th{white-space:nowrap;vertical-align:bottom}.room-line{max-width:100%;overflow-x:auto;container-type:inline-size}.pp-table tr.pp-in{display:none}@container (max-width:300px){.pp-table .pp-yr{display:none}.pp-table tr.pp-in{display:table-row}.pp-table tr.pp-in td{font-size:11px;color:var(--muted);padding-top:0;text-align:left}.pp-table tr:has(+tr.pp-in) td{border-bottom:0}.pp-table th:nth-child(3){white-space:normal}}.pp-table td:nth-child(4){white-space:normal}.pp-table td:nth-child(4) b{white-space:nowrap;font-weight:inherit}.pp-table td{padding:3px 4px;border-bottom:1px dashed var(--line);color:var(--ink);vertical-align:top}
     .pp-table th:nth-child(n+2),.pp-table td:nth-child(n+2){text-align:right}
     .pp-table tr.pp-full td{background:#fff3ec}.pp-table tr.pp-loss td{background:#fdecea}
     .pp-ok{color:var(--green)}.pp-over{color:#b4582f}.pp-fee{display:block;font-size:11px;color:#b4582f}
@@ -303,8 +303,8 @@
     </div>
     <footer class="foot">本頁僅供個人財務規劃與教育用途，不構成投資、借貸或稅務建議。高殖利率可能伴隨高波動與減配風險；借款投資前請評估收入穩定度、緊急預備金與最壞情境。</footer>
   </main>
-  <script src="market-data.js?v=20261206f"></script>
-  <script src="calc-core.js?v=20261206f"></script>
+  <script src="market-data.js?v=20261206g"></script>
+  <script src="calc-core.js?v=20261206g"></script>
   <script>
     const $=s=>document.querySelector(s), money=n=>Math.round(n).toLocaleString('zh-TW'); // 金額只顯示數字（全站不加 NT$）
     const escapeHTML=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -476,10 +476,11 @@
            roomEl.hidden=false; roomEl.classList.remove('full');
            const e=escapeHTML, lot=n=>lotText(n).replace(/\s+/g,''), nextCell=n=>{if(!(basePer>0)) return '—'; const g=n*basePer, fee=CashflowCore.premiumOf(g,1), z=CashflowCore.zoneOf(n,basePer);
              return e(money(g-fee))+(fee?'<small class="pp-fee">扣 '+e(money(fee))+(z==='loss'?'・虧損區':'')+'</small>':'');};
-           const yearCell=n=>{if(yearCap===null) return '—'; const r=yearCap-n; return r>0?'<span class="pp-ok">可加買 '+e(lot(r))+'</span>':'<span class="pp-over">超過 '+e(lot(-r))+'</span>';};
-           roomEl.innerHTML='<table class="pp-table"><thead><tr><th>持有人</th><th>'+(useAct?'實際持有':'可買')+'</th><th>下一期實拿</th><th>全年上限</th></tr></thead><tbody>'
+           const yearCell=n=>{if(yearCap===null) return '—'; const r=yearCap-n; return r>0?'<span class="pp-ok">可加買 <b>'+e(lot(r))+'</b></span>':'<span class="pp-over">超過 <b>'+e(lot(-r))+'</b></span>';};
+           roomEl.innerHTML='<table class="pp-table"><thead><tr><th>持有人</th><th>'+(useAct?'實際持有':'可買')+'</th><th>下一期實拿</th><th class="pp-yr">全年上限</th></tr></thead><tbody>'
              +plist.map(p=>{const z=basePer>0?CashflowCore.zoneOf(p.n,basePer):'good', full=yearCap!==null&&yearCap-p.n<=0;
-               return '<tr class="'+(z==='loss'?'pp-loss':full?'pp-full':'')+'"><td>'+e(p.name)+'</td><td>'+e(lot(p.n))+'</td><td>'+nextCell(p.n)+'</td><td>'+yearCell(p.n)+'</td></tr>';}).join('')
+               return '<tr class="'+(z==='loss'?'pp-loss':full?'pp-full':'')+'"><td>'+e(p.name)+'</td><td>'+e(lot(p.n))+'</td><td>'+nextCell(p.n)+'</td><td class="pp-yr">'+yearCell(p.n)+'</td></tr>'
+                 +'<tr class="pp-in '+(z==='loss'?'pp-loss':full?'pp-full':'')+'"><td colspan="3">全年上限 '+yearCell(p.n)+'</td></tr>';}).join('')
              +'</tbody></table><small class="pp-cap">'+e((nx?'下一期＝'+payDay(nx)+(nx.announced?'（公告）':'（推估）'):'下一期依最近一次配息估算')
                +(yearTop?'；全年上限依配最多的 '+yearTop.when.split('，')[0]+' 那一期，每人 '+lotText(yearCap)+'以下每一期都不扣':''))+'</small>';
            roomEl.title=yearTop?'依近一年每單位配最多的一次（'+yearTop.when+'，每單位 '+(+yearTop.per.toFixed(3))+' 元）：每人 '+lotText(yearCap)+'以下，每一期都不滿 2 萬'+(useAct?'；持股依記帳追蹤':''):'';
@@ -1252,8 +1253,8 @@
     refreshYields();
     setInterval(() => { if (!document.hidden) refreshYields(); }, 60 * 60 * 1000);
   </script>
-  <script src="insight.js?v=20261206f"></script>
-  <script src="投資-分攤.js?v=20261206f"></script>
-  <script src="ledger.js?v=20261206f"></script>
+  <script src="insight.js?v=20261206g"></script>
+  <script src="投資-分攤.js?v=20261206g"></script>
+  <script src="ledger.js?v=20261206g"></script>
 </body>
 </html>
