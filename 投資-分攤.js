@@ -157,8 +157,12 @@
     // 每人分多少、配多少
     const sum = f => rows.reduce((a, r, i) => a + f(r, i), 0);
     const cons = window.getConservative ? window.getConservative() : { on: false, rate: 0 };
-    el.querySelectorAll('#splitCons button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.cons === '1') === cons.on)));
-    const yieldText = cons.on ? '配息用保守殖利率 ' + cons.rate + '% 推估（試算頁可改數字）。' : '配息用試算頁的未來 12 個月預計配息（已公告用公告金額，其餘推估）。';
+    const basisYear = window.getYieldBasis ? window.getYieldBasis().year : '';
+    // 選了某一年時兩個鈕都不亮（按「近一年實際」會切回近一年）
+    el.querySelectorAll('#splitCons button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.cons === '1' ? cons.on : !cons.on && !basisYear)));
+    const yieldText = cons.on ? '配息用保守殖利率 ' + cons.rate + '% 推估（試算頁可改數字）。'
+      : basisYear ? '配息照試算頁選的 ' + basisYear + ' 年實際配息推估（股價用目前的）。'
+      : '配息用試算頁的未來 12 個月預計配息（已公告用公告金額，其餘推估）。';
     $('#splitDivSub').textContent = (actual ? '依記帳追蹤每人的實際股數，' : '依試算頁的配置比例幫每人買股，') + yieldText;
     $('#splitDiv').innerHTML = '<thead><tr><th>持有人</th><th>' + (actual ? '買股成本' : '分到') + '</th><th>一年股利</th><th>扣 2.11%</th><th>一年實拿</th><th>每月平均</th></tr></thead><tbody>'
       + people.map((p, i) => { const r = rows[i];

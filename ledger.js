@@ -16,7 +16,9 @@
     document.querySelectorAll('.tabs [data-page]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.page === page)));
     const pin = $('#pinPage'), on = pinned === page;
     pin.setAttribute('aria-pressed', String(on));
-    pin.textContent = on ? '★ 開啟時顯示此頁' : '☆ 設為開啟頁';
+    // 圖示和文字分開，窄螢幕只顯示星號
+    pin.innerHTML = '<span class="pin-ic">' + (on ? '★' : '☆') + '</span><span class="pin-tx">' + (on ? '開啟時顯示此頁' : '設為開啟頁') + '</span>';
+    pin.title = on ? '開啟時顯示此頁（再按一下取消）' : '設為開啟頁：下次打開直接顯示這一頁';
     if (page === 'ledger') renderLedger();
     if (page === 'calc' && typeof calc === 'function') calc(); // 記帳的持股變了，卡片的補充保費判斷要跟著更新
     if (page === 'insight' && typeof renderInsight === 'function') renderInsight();

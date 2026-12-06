@@ -136,7 +136,8 @@ test('dividend query starts early enough for the earliest ETF price date', async
     return fixtures(url);
   }).update(['0056', '00878'], {'0056': 4, '00878': 4});
   const query = new URL(urls.find(url => url.includes('etfDiv'))).searchParams;
-  assert.equal(query.get('startDate'), '20251005');
+  // 往前抓到 3 年前的 1 月 1 日（給選年份用），也涵蓋近一年所需的 2025-10-05 之後。
+  assert.equal(query.get('startDate'), '20230101');
   assert.equal(query.get('endDate'), '20261111');
 });
 test('ETF failure preserves successful individual updates and is reported', async () => {
@@ -212,4 +213,15 @@ test('ETF records keep each actual distribution with its payment date', async ()
   assert.deepEqual(JSON.parse(JSON.stringify(records['0056'].payouts.map(p => [p.payDate, p.amount]))),
     [['2026-02-10', .8], ['2026-05-12', 1.2], ['2026-08-11', .9], ['2026-11-10', 1.1]]);
   assert.ok(Math.abs(records['0056'].yield - .1) < 1e-12);
+});
+test('ETF records list complete past years for the year picker', async () => {
+  const {records} = await setup(withDividends([
+    ['0056', '113年01月15日', '0.5'], ['0056', '113年04月15日', '0.5'], ['0056', '113年07月15日', '0.5'], ['0056', '113年10月15日', '0.5'],
+    ['0056', '114年04月15日', '0.7'], ['0056', '114年07月15日', '0.7'], // 2025 只有 2 次：不完整，不列
+    ['0056', '115年01月15日', '1.0'], ['0056', '115年04月15日', '1.0'], ['0056', '115年07月15日', '1.0'], ['0056', '115年10月15日', '1.0']
+  ])).update(['0056'], {'0056': 4});
+  const y = records['0056'].yearly;
+  assert.deepEqual(JSON.parse(JSON.stringify(Object.keys(y))), ['2024']);
+  assert.deepEqual(JSON.parse(JSON.stringify(y['2024'].map(p => p.amount))), [.5, .5, .5, .5]);
+  assert.ok(Math.abs(records['0056'].yield - .1) < 1e-12); // 近一年不受影響
 });

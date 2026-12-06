@@ -108,6 +108,17 @@ window.CashflowMarket = (() => {
   function savePrices(prices) {
     try { localStorage.setItem('cashflow-prices-v1', JSON.stringify(prices)); } catch {}
   }
+  const historyYears = 3; // 選年份最多往前幾年
+  function yearlyPayouts(history, priceDate, expected) {
+    const out = {}, thisYear = Number(priceDate.slice(0, 4));
+    for (let y = thisYear - historyYears; y < thisYear; y++) {
+      const rows = history.filter(row => row.exDate.startsWith(y + '-')).sort((a, b) => a.exDate.localeCompare(b.exDate));
+      if (!rows.length || rows.some(row => !Number.isFinite(row.amount))) continue;
+      if (expected && rows.length !== expected) continue;
+      out[y] = rows.map(({exDate, payDate, amount}) => ({exDate, payDate, amount}));
+    }
+    return out;
+  }
   function etfRecords(dividends, prices, frequencies, records, warn) {
     const fields = dividends.fields || [];
     const codeIndex = fields.findIndex(field => /證券代號/.test(field));
@@ -147,7 +158,9 @@ window.CashflowMarket = (() => {
         payouts: used.map(({exDate, payDate, amount}) => ({exDate, payDate, amount})).reverse(),
         // Distributions already announced with an amount but ex-dividend after the price date.
         announced: history.filter(row => row.exDate > priceDate && Number.isFinite(row.amount))
-          .sort((a, b) => a.exDate.localeCompare(b.exDate)).map(({exDate, payDate, amount}) => ({exDate, payDate, amount}))};
+          .sort((a, b) => a.exDate.localeCompare(b.exDate)).map(({exDate, payDate, amount}) => ({exDate, payDate, amount})),
+        // 前幾個完整年度（依除息日的年份）的每次配息，給「選年份」試算用；次數不滿（上市未滿一年等）的年份不列。
+        yearly: yearlyPayouts(history, priceDate, known ? expected : 0)};
       if (valid(record)) records[code] = record;
       else warn(code + ' 計算結果超出合理範圍，未採用');
     }
@@ -184,7 +197,8 @@ window.CashflowMarket = (() => {
       const dates = etfPrices.map(row => date(row.Date)).filter(Boolean).sort();
       if (dates.length) {
         // Start from the earliest price date so every ETF's window is fully covered.
-        const query = {response: 'json', startDate: compact(shift(dates[0], -1, -graceDays)), endDate: compact(dates[dates.length - 1]), stkNo: ''};
+        // 往前抓到 historyYears 年前的 1 月 1 日，給「選年份」用。
+        const query = {response: 'json', startDate: (Number(dates[0].slice(0, 4)) - historyYears) + '0101', endDate: compact(dates[dates.length - 1]), stkNo: ''};
         try {
           etfRecords(await json('dividends', query), etfPrices, frequencies, records, warn);
         } catch { warn('ETF 配息資料取得失敗'); }

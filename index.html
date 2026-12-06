@@ -6,7 +6,7 @@
   <script>/* iPhone／iPad：點輸入框不自動放大、打完不會卡在放大狀態（iOS 仍可兩指縮放） */
     if(/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))document.querySelector('meta[name=viewport]').content='width=device-width, initial-scale=1.0, maximum-scale=1.0';</script>
   <title>現金流配息計畫｜貸款還款儀表板</title>
-  <script src="font-size.js?v=20261206g"></script>
+  <script src="font-size.js?v=20261206j"></script>
   <meta name="description" content="把季度配息排成每月現金流，檢查是否足以支應貸款月付金。" />
   <style>
     :root{--ink:#17231d;--muted:#6c786f;--paper:#f7f6f1;--card:#fff;--line:#e5e7df;--green:#1b6b4b;--mint:#dff2e5;--lime:#cbe76b;--orange:#e98a58;--shadow:0 18px 50px rgba(20,48,32,.08)}
@@ -151,7 +151,7 @@
     .shell .bar-label{text-align:center}.dot.short{background:#f3b48f}
     /* 分頁 */
     .tabs{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line);margin-bottom:4px}.tabs [role=tab]{border:0;background:none;padding:6px 12px;font-weight:800;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer}.tabs [role=tab][aria-selected=true]{color:var(--green);border-bottom-color:var(--green)}
-    .tabs .pin{margin-left:auto;border:1px solid var(--line);background:#fbfcf9;border-radius:99px;padding:3px 10px;font-size:12px;color:var(--muted);cursor:pointer}.tabs .pin[aria-pressed=true]{border-color:var(--green);color:var(--green);background:var(--mint)}
+    .tab-tools .pin{margin-left:auto;border:1px solid var(--line);background:#fbfcf9;border-radius:99px;padding:3px 10px;font-size:12px;color:var(--muted);cursor:pointer}.tab-tools .pin[aria-pressed=true]{border-color:var(--green);color:var(--green);background:var(--mint)}
     [hidden]{display:none!important}
     /* 記帳追蹤 */
     .ledger-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}.ledger-grid>.card{min-width:0}
@@ -268,18 +268,18 @@
     .split-verdict{font-size:20px;font-weight:800;margin:4px 0 8px}.split-verdict.ok{color:var(--green)}.split-verdict.bad{color:var(--orange)}
     .split-note{margin-top:8px;font-size:12px}
     .split-steps{margin:0;padding-left:22px;font-size:14px;line-height:1.7}.split-steps b{color:var(--green)}
-  @media(min-width:1001px) and (min-height:820px){.grid>div:last-child{align-self:stretch}.card-flow{position:sticky;top:12px}}@media(min-width:1001px){.ledger-grid{display:block;columns:2;column-gap:14px}.ledger-grid .card{break-inside:avoid;display:block;margin:0 0 14px!important}}.judge-in-flow{margin:4px 0 14px}.judge-in-flow .toolbar{margin-top:8px}.judge-note{margin:10px 0 0}.ins-tabs{margin:4px 0 10px}
+  @media(min-width:1001px) and (min-height:820px){.grid>div:last-child{align-self:stretch}.card-flow{position:sticky;top:64px}}@media(min-width:1001px){.ledger-grid{display:block;columns:2;column-gap:14px}.ledger-grid .card{break-inside:avoid;display:block;margin:0 0 14px!important}}.judge-in-flow{margin:4px 0 14px}.judge-in-flow .toolbar{margin-top:8px}.judge-note{margin:10px 0 0}.ins-tabs{margin:4px 0 10px}
+.plan-row.cap{grid-template-columns:.6fr 2.2fr 1.3fr}.basis-pick select{font:inherit;font-size:14px;font-weight:700;color:var(--green);border:1px solid var(--line);border-radius:999px;background:#fff;padding:5px 10px}.cons-on .basis-pick select{color:#a2681f;border-color:#a2681f}.yield-actual.short{color:#b4582f}#allocationHint:empty{display:none}.market-status{margin:2px 0 8px;font-size:12px;color:var(--muted)}.market-status.warn{color:#b4582f}.foot-src{margin:6px 0 0}.foot-src a{color:var(--green)}dialog[open]{margin-top:auto!important;margin-bottom:auto!important}.detail-dialog .detail-head{padding-top:12px!important;padding-bottom:8px!important}.foot-links{display:flex;gap:18px;flex-wrap:wrap}.note-body{font-size:13px;line-height:1.7;color:var(--ink)}.note-body b{display:block;margin-top:10px!important;color:var(--green)}.note-body b:first-child{margin-top:0!important}.note-body p{margin:2px 0 0}.note-body a{color:var(--green)}.dlg-x{position:sticky;top:8px!important;float:right;display:flex;align-items:center;justify-content:center;width:38px;height:38px;min-height:38px!important;margin:8px -4px 0 8px!important;padding:0!important;border:0;border-radius:50%;background:#eef0ea;color:var(--ink);font-size:24px;line-height:1!important;cursor:pointer;z-index:3}.dlg-x:hover{background:var(--line)}.detail-head .dlg-x{position:static;float:none;margin:0!important;flex-shrink:0}.tabs{position:sticky;top:0;z-index:30;background:var(--paper);flex-wrap:nowrap!important;gap:2px;padding-top:6px!important}.tabs [role=tab]{display:flex;align-items:center;justify-content:center;width:46px;height:42px;padding:0!important}.tabs [role=tab] svg{display:block}.tab-tools{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:6px 8px;margin:4px 0 6px}.tab-tools .pin{white-space:nowrap}.tabs .tab-tools{margin:0 0 0 auto!important;flex-wrap:nowrap;gap:6px}.pin-ic{margin-right:3px}@media(max-width:759px){.pin-tx{display:none}.pin-ic{margin:0;font-size:16px}.tab-tools .pin{padding:2px 8px!important}.tabs-zoom .zoom-ctl button[data-zoom]{display:none}.tabs-zoom .zoom-ctl .zoom-cycle{display:inline-block;min-width:36px}}@media(max-width:480px){.tabs{gap:0!important}.tabs [role=tab]{width:32px}.tabs [role=tab] svg{width:21px;height:21px}.tabs .tab-tools{gap:3px}.tabs-zoom .zoom-ctl .zoom-cycle{min-width:28px;padding:2px 3px}.tab-tools .pin{padding:2px 5px!important}}.tabs-zoom{flex-shrink:0}.tabs-zoom .zoom-ctl>span{display:none}.tabs-zoom .zoom-ctl button{min-width:38px;padding:2px 6px}.etf-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.etf-title .allocation-preset{font-size:13px;padding:3px 10px}#customPresets:empty{display:none}.stock-more{padding-top:4px}.detail-open{font-weight:700}.detail-dialog{max-height:86vh;overflow:auto;padding-top:0!important}.detail-head{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:0;background:#fff;padding:12px 0 8px;z-index:1;border-bottom:1px solid var(--line);margin-bottom:8px}.detail-head h3{font-size:16px}.detail-dialog .price-note{border-top:0;font-size:12px;padding-top:0}.detail-dialog .plan-row span:first-child{white-space:nowrap}.est-tag{margin-left:3px;padding:0 4px;border-radius:4px;background:var(--line);color:var(--muted);font-size:10px;font-weight:700}.act-more{margin-top:6px}.act-more>summary{cursor:pointer;color:var(--green);font-weight:700;list-style:none}.act-more>summary::-webkit-details-marker{display:none}.act-more>summary:after{content:" ▾"}.act-more[open]>summary:after{content:" ▴"}
 </style>
 </head>
 <body>
   <main class="shell">
-    <nav class="nav"><div class="brand"><span class="mark">↗</span>現金流配息計畫</div><div class="nav-right"><small id="today">試算工具</small><div data-zoom-slot></div></div></nav>
-    <div class="tabs" role="tablist" aria-label="分頁"><button type="button" role="tab" data-page="calc" aria-selected="true">試算</button><button type="button" role="tab" data-page="ledger" aria-selected="false">記帳追蹤</button><button type="button" role="tab" data-page="insight" aria-selected="false">分析</button><button type="button" role="tab" data-page="split" aria-selected="false">分攤</button><button type="button" role="tab" data-page="settings" aria-selected="false">設定</button><button type="button" class="pin" id="pinPage" aria-pressed="false">☆ 設為開啟頁</button></div>
+        <div class="tabs" role="tablist" aria-label="分頁"><button type="button" role="tab" data-page="calc" aria-selected="true" aria-label="試算" title="試算"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="8" y="5.5" width="8" height="4" rx="1"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/></svg></button><button type="button" role="tab" data-page="ledger" aria-selected="false" aria-label="記帳追蹤" title="記帳追蹤"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z"/><path d="M6 3v18"/><path d="M10 8h5M10 12h5M10 16h3"/></svg></button><button type="button" role="tab" data-page="insight" aria-selected="false" aria-label="分析" title="分析"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="M7 16v-4M12 16V7M17 16v-7"/></svg></button><button type="button" role="tab" data-page="split" aria-selected="false" aria-label="分攤" title="分攤"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><circle cx="17" cy="9" r="2.5"/><path d="M15.5 14.2A4.5 4.5 0 0 1 21 18.5"/></svg></button><button type="button" role="tab" data-page="settings" aria-selected="false" aria-label="設定" title="設定"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button><div class="tab-tools"><button type="button" class="pin" id="pinPage" aria-pressed="false"><span class="pin-ic">☆</span><span class="pin-tx">設為開啟頁</span></button><div class="tabs-zoom" data-zoom-slot></div></div></div>
     <div id="page-calc">
     <section class="hero"><p>把貸款月付金與季度配息放進同一張圖，先看現金流能不能接住，再思考投資配置。</p></section>
     <p class="set-brief" data-brief></p>
     <div class="stale-warn" id="staleWarn" role="status" hidden></div><div class="stale-warn ex-warn" id="exWarn" role="status" hidden></div><section class="summary"><div class="metric good"><div class="label">預估每月配息</div><div class="value" id="monthlyIncome">18,250</div><div class="delta" id="incomeNote">按季度入帳平均攤算</div></div><div class="metric"><div class="label">貸款月付金</div><div class="value" id="monthlyPay">15,849</div><div class="delta" id="payNote">本息平均攤還</div></div><div class="metric"><div class="label">每月現金流餘額</div><div class="value" id="monthlyGap">+2,401</div><div class="delta" id="gapNote">安全墊約 15.2%</div></div><div class="metric"><div class="label">預估年配息率</div><div class="value" id="avgYield">7.30%</div><div class="delta" id="avgYieldNote">目前配置加權</div></div></section>
-    <section class="grid"><div><article class="card card-loan"><div class="section-head"><div><h2>貸款試算</h2><p class="sub" id="investNote">調整數字，立刻重算每月還款。</p></div><div class="loan-tags"><div class="mode-toggle" id="loanModeToggle" role="group" aria-label="貸款條件" title="試算＝自己輸入數字來回試；實際＝用設定頁填的貸款實際條件"><button type="button" data-loanmode="trial" aria-pressed="true">試算</button><button type="button" data-loanmode="actual" aria-pressed="false">實際</button></div><button type="button" class="link-btn" id="graceToggle" title="寬限期內只繳利息">＋ 寬限期</button><span class="pill">本息攤還</span><button type="button" class="link-btn" id="calcLoanFold" aria-expanded="true">收合 ▴</button></div></div><p class="loan-mode-note" id="loanModeNote" role="status" hidden></p><div class="form-grid"><div class="field"><label for="principal">貸款本金 <span>萬元</span></label><input id="principal" inputmode="decimal" type="number" min="0" step="0.0001" autocomplete="off" enterkeyhint="done" value="200"></div><div class="field"><label for="reserve">不投入 <span>萬元・上限 30%</span></label><input id="reserve" inputmode="decimal" type="number" min="0" step="0.0001" autocomplete="off" enterkeyhint="done" value="0"></div><div class="field"><label>年利率 <span>%</span></label><input id="rate" inputmode="decimal" type="number" value="2.2" min="0" step="0.1"></div><div class="field"><label>期數 <span>年</span></label><input id="years" inputmode="decimal" type="number" value="15" min="1" step="1"></div><div class="field" id="graceField" hidden><label for="grace">寬限期 <span>年</span></label><input id="grace" inputmode="numeric" type="number" value="0" min="0" max="5" step="1" title="寬限期內只繳利息"></div><div class="tax-note wide"><p class="sub" id="taxNote"></p><details class="tax-detail" id="taxDetail"><summary>補充保費與所得稅怎麼算</summary><div id="taxDetailBody"></div></details></div></div><button class="cta" id="recalc">重新計算現金流 ↗</button></article><article class="card card-etf"><div class="section-head"><div><h2 id="stockTitle">配息標的</h2><p class="sub">要納入試算的標的在設定頁勾選或新增。殖利率為參考值，不是保證報酬。</p></div><div class="cons-box"><div class="mode-toggle" id="consToggle" role="group" aria-label="試算方式"><button type="button" data-cons="0" aria-pressed="true">近一年實際</button><button type="button" data-cons="1" aria-pressed="false">保守</button></div><label class="cons-rate" id="consRateBox" hidden><input id="consRate" type="number" inputmode="decimal" min="0" max="30" step="0.1" aria-label="保守殖利率">%</label></div></div><div class="toolbar main-tools"><button type="button" class="allocation-preset ghost" id="refreshYields">更新殖利率</button><label class="est-mode" title="還沒公告的配息，每單位金額怎麼推估（日期都照去年同期）">推估<select id="estMode"><option value="same">去年同期</option><option value="avg">近一年平均</option></select></label><button type="button" class="link-btn" data-goto="settings" data-scroll="#pickerCard" title="勾選或新增標的在設定頁">選擇／新增標的</button><button type="button" class="link-btn" id="etfToolsFold" aria-expanded="false">配置工具 ▾</button></div><div id="etfTools" hidden><div class="toolbar"><button type="button" class="allocation-preset" id="recommendAllocation" aria-describedby="allocationHint" title="只將目前勾選的標的平均分配，合計 100%">推薦分配比例</button><span id="customPresets"></span></div><p class="sub" id="allocationHint" role="status" aria-live="polite">推薦比例只依目前勾選的標的平均分配，合計 100%，可套用後再自行調整。</p><div class="market-tools"><p id="marketStatus" role="status" aria-live="polite">尚未更新，使用內建試算值；可直接修改各檔殖利率，手動設定不會被自動更新覆蓋。</p><p>資料來源：<a href="https://openapi.twse.com.tw/" target="_blank" rel="noopener noreferrer">證交所</a>、<a href="https://www.twse.com.tw/zh/products/securities/etf/products/div.html" target="_blank" rel="noopener noreferrer">ETF 收益分配</a>；個股發放日：<a href="https://finmind.github.io/tutor/TaiwanMarket/Fundamental/" target="_blank" rel="noopener noreferrer">FinMind</a>。每日收盤資料；ETF 依配息頻率取最近一年各次除息金額 ÷ 收盤價。新增標的的配息月份依歷史現金發放日推算，未來以公告為準。</p></div></div><div class="stocks" id="stocks"></div><div class="foot">配息金額已扣除二代健保補充保費：同一檔單次配息達 20,000 元 扣 2.11%；ETF 依近一年每次實際配息金額逐筆判斷（實際只對股利所得部分扣費，此處以全額保守估算），個股與手動殖利率則平均分攤。內建數值僅供試算；成功連線後改用證交所資料，每檔會顯示資料日期。實際殖利率會隨股價、配息政策與除權息變動。內建名單為月配、季配息 ETF；自行新增的標的請確認配息月份、規模、填息率與配息來源。</div></article></div><div><article class="card card-flow"><div class="section-head"><div><h2>每月現金流</h2><p class="sub" id="flowSub"></p></div><div class="mode-toggle" id="flowToggle" role="group" aria-label="圖表"><button type="button" data-view="month" aria-pressed="true">每月</button><button type="button" data-view="main" aria-pressed="false">主帳戶</button><button type="button" data-view="cum" aria-pressed="false">累積現金</button></div><div class="mode-toggle" id="flowBasisToggle" role="group" aria-label="計算基準" title="計畫＝依貸款與配置比例；實際持股＝依記帳追蹤每人的股數" hidden><button type="button" data-basis="plan" aria-pressed="true">計畫</button><button type="button" data-basis="actual" aria-pressed="false">實際持股</button></div><div class="mode-toggle" id="flowGrossToggle" role="group" aria-label="補充保費與所得稅" title="不扣＝不扣補充保費與 5 月所得稅，看原始配息"><button type="button" data-gross="0" aria-pressed="true">已扣</button><button type="button" data-gross="1" aria-pressed="false">不扣</button></div></div><div class="judge-in-flow"><div class="annual-totals"><div style="background:var(--mint);padding:14px;border-radius:14px"><div style="font-size:11px;color:var(--green)">年度配息總額</div><strong id="annualIncome" style="display:block;font-size:22px;margin-top:5px">219,000</strong></div><div style="background:#f3f8e1;padding:14px;border-radius:14px"><div style="font-size:11px;color:var(--green)" id="annualOwnLabel">自己的年度配息</div><strong id="annualOwn" style="display:block;font-size:22px;margin-top:5px">—</strong></div><div style="background:#fff3ec;padding:14px;border-radius:14px"><div style="font-size:11px;color:#b4582f">年度還款總額</div><strong id="annualPay" style="display:block;font-size:22px;margin-top:5px">190,188</strong></div></div><p class="sub judge-note">每月配息平均高於月付金，才有正向現金流；實際入帳依月配、季配時程而定，請預留緩衝。</p><div class="toolbar"><button type="button" class="allocation-preset" id="openFamily" title="整理成一段文字，可貼到 LINE 給家人">給家人看的摘要</button></div><dialog class="backup-dialog" id="familyDialog"><h3>給家人看的摘要</h3><p class="sub">按「一鍵複製」後貼到 LINE（LINE 不支援表格，會改成一行一項）；列印會印出表格。</p><div class="family-view" id="familyView"></div><div class="toolbar"><button type="button" class="cta" id="copyFamily">一鍵複製</button><button type="button" class="link-btn" id="printFamily">列印</button><button type="button" class="link-btn" id="closeFamily">關閉</button></div></dialog></div><div class="bars" id="bars"></div><div class="legend" id="flowLegend"></div><div class="calendar"><div class="month-row" id="calendar"></div></div><div class="price-note per-month" id="perMonth" hidden></div></article><article class="card card-reinvest"><details class="loan-fold" id="reinvestFold" open><summary><h2>股利再投入試算</h2><span class="fold-hint">展開</span></summary><p class="sub">領到股利要再買時，每個帳戶分開輸入要投入的金額（貸款人的股利用來付房貸，不列在這裡）。「離上限最遠先買」＝每人先買離全年上限（金額）最遠的那一檔；「依配置比例」＝照各檔配置比例分，買不下的再補到其他檔。兩種都保證買完後任何一期每人都不滿 2 萬、不會被扣補充保費。</p><div class="mode-toggle" id="reinvestMode" role="group" aria-label="分配方式"><button type="button" data-mode="far" aria-pressed="true">離上限最遠先買</button><button type="button" data-mode="alloc" aria-pressed="false">依配置比例</button></div><div id="reinvestBlocks"></div></details></article></div></section>
+    <section class="grid"><div><article class="card card-loan"><div class="section-head"><div><h2>貸款試算</h2><p class="sub" id="investNote">調整數字，立刻重算每月還款。</p></div><div class="loan-tags"><div class="mode-toggle" id="loanModeToggle" role="group" aria-label="貸款條件" title="試算＝自己輸入數字來回試；實際＝用設定頁填的貸款實際條件"><button type="button" data-loanmode="trial" aria-pressed="true">試算</button><button type="button" data-loanmode="actual" aria-pressed="false">實際</button></div><button type="button" class="link-btn" id="graceToggle" title="寬限期內只繳利息">＋ 寬限期</button><span class="pill">本息攤還</span><button type="button" class="link-btn" id="calcLoanFold" aria-expanded="true">收合 ▴</button></div></div><p class="loan-mode-note" id="loanModeNote" role="status" hidden></p><div class="form-grid"><div class="field"><label for="principal">貸款本金 <span>萬元</span></label><input id="principal" inputmode="decimal" type="number" min="0" step="0.0001" autocomplete="off" enterkeyhint="done" value="200"></div><div class="field"><label for="reserve">不投入 <span>萬元・上限 30%</span></label><input id="reserve" inputmode="decimal" type="number" min="0" step="0.0001" autocomplete="off" enterkeyhint="done" value="0"></div><div class="field"><label>年利率 <span>%</span></label><input id="rate" inputmode="decimal" type="number" value="2.2" min="0" step="0.1"></div><div class="field"><label>期數 <span>年</span></label><input id="years" inputmode="decimal" type="number" value="15" min="1" step="1"></div><div class="field" id="graceField" hidden><label for="grace">寬限期 <span>年</span></label><input id="grace" inputmode="numeric" type="number" value="0" min="0" max="5" step="1" title="寬限期內只繳利息"></div><div class="tax-note wide"><p class="sub" id="taxNote"></p><details class="tax-detail" id="taxDetail"><summary>補充保費與所得稅怎麼算</summary><div id="taxDetailBody"></div></details></div></div><button class="cta" id="recalc">重新計算現金流 ↗</button></article><article class="card card-etf"><div class="section-head"><div><div class="etf-title"><h2 id="stockTitle">配息標的</h2><button type="button" class="allocation-preset" id="recommendAllocation" aria-describedby="allocationHint" title="只將目前勾選的標的平均分配，合計 100%">推薦分配比例</button></div><p class="sub">要納入試算的標的在設定頁勾選或新增。殖利率為參考值，不是保證報酬。</p></div><div class="cons-box"><label class="basis-pick" title="殖利率依據：近一年實際、前幾年的實際配息（股價用目前的），或保守統一殖利率"><select id="yieldBasis" aria-label="殖利率依據"></select></label><label class="cons-rate" id="consRateBox" hidden><input id="consRate" type="number" inputmode="decimal" min="0" max="30" step="0.1" aria-label="保守殖利率">%</label></div></div><div class="toolbar main-tools"><button type="button" class="allocation-preset ghost" id="refreshYields">更新殖利率</button><label class="est-mode" title="還沒公告的配息，每單位金額怎麼推估（日期都照去年同期）">推估<select id="estMode"><option value="same">去年同期</option><option value="avg">近一年平均</option></select></label><button type="button" class="link-btn" data-goto="settings" data-scroll="#pickerCard" title="勾選或新增標的在設定頁">選擇／新增標的</button></div><p class="market-status" id="marketStatus" role="status" aria-live="polite">尚未更新，使用內建試算值。</p><span id="customPresets"></span><p class="sub" id="allocationHint" role="status" aria-live="polite"></p><div class="stocks" id="stocks"></div><dialog class="backup-dialog detail-dialog" id="detailDialog" aria-labelledby="detailTitle"><div class="detail-head"><h3 id="detailTitle">明細</h3><button type="button" class="link-btn" id="closeDetail">關閉</button></div><div class="price-note" id="detailBody"></div></dialog><div class="foot foot-links"><button type="button" class="link-btn" data-note="calcNote">計算說明 ›</button><button type="button" class="link-btn" data-note="srcNote">資料來源 ›</button></div><dialog class="backup-dialog detail-dialog" id="calcNoteDialog" aria-labelledby="calcNoteTitle"><div class="detail-head"><h3 id="calcNoteTitle">計算說明</h3><button type="button" class="link-btn" data-close-note>關閉</button></div><div class="note-body"><p>配息金額已扣除二代健保補充保費：同一檔單次配息達 20,000 元 扣 2.11%；ETF 依近一年每次實際配息金額逐筆判斷（實際只對股利所得部分扣費，此處以全額保守估算），個股與手動殖利率則平均分攤。內建數值僅供試算；成功連線後改用證交所資料，每檔會顯示資料日期。實際殖利率會隨股價、配息政策與除權息變動。內建名單為月配、季配息 ETF；自行新增的標的請確認配息月份、規模、填息率與配息來源。</p></div></dialog><dialog class="backup-dialog detail-dialog" id="srcNoteDialog" aria-labelledby="srcNoteTitle"><div class="detail-head"><h3 id="srcNoteTitle">資料來源</h3><button type="button" class="link-btn" data-close-note>關閉</button></div><div class="note-body"><p><a href="https://openapi.twse.com.tw/" target="_blank" rel="noopener noreferrer">證交所</a>、<a href="https://www.twse.com.tw/zh/products/securities/etf/products/div.html" target="_blank" rel="noopener noreferrer">ETF 收益分配</a>；個股發放日：<a href="https://finmind.github.io/tutor/TaiwanMarket/Fundamental/" target="_blank" rel="noopener noreferrer">FinMind</a>。每日收盤資料；ETF 依配息頻率取最近一年各次除息金額 ÷ 收盤價（選年份時用那一年）。新增標的的配息月份依歷史現金發放日推算，未來以公告為準。可直接修改各檔殖利率，手動設定不會被自動更新覆蓋。</p></div></dialog></article></div><div><article class="card card-flow"><div class="section-head"><div><h2>每月現金流</h2><p class="sub" id="flowSub"></p></div><div class="mode-toggle" id="flowToggle" role="group" aria-label="圖表"><button type="button" data-view="month" aria-pressed="true">每月</button><button type="button" data-view="main" aria-pressed="false">主帳戶</button><button type="button" data-view="cum" aria-pressed="false">累積現金</button></div><div class="mode-toggle" id="flowBasisToggle" role="group" aria-label="計算基準" title="計畫＝依貸款與配置比例；實際持股＝依記帳追蹤每人的股數" hidden><button type="button" data-basis="plan" aria-pressed="true">計畫</button><button type="button" data-basis="actual" aria-pressed="false">實際持股</button></div><div class="mode-toggle" id="flowGrossToggle" role="group" aria-label="補充保費與所得稅" title="不扣＝不扣補充保費與 5 月所得稅，看原始配息"><button type="button" data-gross="0" aria-pressed="true">已扣</button><button type="button" data-gross="1" aria-pressed="false">不扣</button></div></div><div class="judge-in-flow"><div class="annual-totals"><div style="background:var(--mint);padding:14px;border-radius:14px"><div style="font-size:11px;color:var(--green)">年度配息總額</div><strong id="annualIncome" style="display:block;font-size:22px;margin-top:5px">219,000</strong></div><div style="background:#f3f8e1;padding:14px;border-radius:14px"><div style="font-size:11px;color:var(--green)" id="annualOwnLabel">自己的年度配息</div><strong id="annualOwn" style="display:block;font-size:22px;margin-top:5px">—</strong></div><div style="background:#fff3ec;padding:14px;border-radius:14px"><div style="font-size:11px;color:#b4582f">年度還款總額</div><strong id="annualPay" style="display:block;font-size:22px;margin-top:5px">190,188</strong></div></div><p class="sub judge-note">每月配息平均高於月付金，才有正向現金流；實際入帳依月配、季配時程而定，請預留緩衝。</p><div class="toolbar"><button type="button" class="allocation-preset" id="openFamily" title="整理成一段文字，可貼到 LINE 給家人">給家人看的摘要</button></div><dialog class="backup-dialog" id="familyDialog"><h3>給家人看的摘要</h3><p class="sub">按「一鍵複製」後貼到 LINE（LINE 不支援表格，會改成一行一項）；列印會印出表格。</p><div class="family-view" id="familyView"></div><div class="toolbar"><button type="button" class="cta" id="copyFamily">一鍵複製</button><button type="button" class="link-btn" id="printFamily">列印</button><button type="button" class="link-btn" id="closeFamily">關閉</button></div></dialog></div><div class="bars" id="bars"></div><div class="legend" id="flowLegend"></div><div class="calendar"><div class="month-row" id="calendar"></div></div><div class="price-note per-month" id="perMonth" hidden></div></article><article class="card card-reinvest"><details class="loan-fold" id="reinvestFold" open><summary><h2>股利再投入試算</h2><span class="fold-hint">展開</span></summary><p class="sub">領到股利要再買時，每個帳戶分開輸入要投入的金額（貸款人的股利用來付房貸，不列在這裡）。「離上限最遠先買」＝每人先買離全年上限（金額）最遠的那一檔；「依配置比例」＝照各檔配置比例分，買不下的再補到其他檔。兩種都保證買完後任何一期每人都不滿 2 萬、不會被扣補充保費。</p><div class="mode-toggle" id="reinvestMode" role="group" aria-label="分配方式"><button type="button" data-mode="far" aria-pressed="true">離上限最遠先買</button><button type="button" data-mode="alloc" aria-pressed="false">依配置比例</button></div><div id="reinvestBlocks"></div></details></article></div></section>
     </div>
     <div id="page-ledger" hidden></div>
     <div id="page-insight" hidden></div>
@@ -303,8 +303,8 @@
     </div>
     <footer class="foot">本頁僅供個人財務規劃與教育用途，不構成投資、借貸或稅務建議。高殖利率可能伴隨高波動與減配風險；借款投資前請評估收入穩定度、緊急預備金與最壞情境。</footer>
   </main>
-  <script src="market-data.js?v=20261206g"></script>
-  <script src="calc-core.js?v=20261206g"></script>
+  <script src="market-data.js?v=20261206j"></script>
+  <script src="calc-core.js?v=20261206j"></script>
   <script>
     const $=s=>document.querySelector(s), money=n=>Math.round(n).toLocaleString('zh-TW'); // 金額只顯示數字（全站不加 NT$）
     const escapeHTML=value=>String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -340,6 +340,14 @@
     function savePortfolio(){try{localStorage.setItem(portfolioKey,JSON.stringify({custom:customStocks,hidden:[...hidden],allocation}));}catch{}}
     const lotText=shares=>Math.floor(shares/1000).toLocaleString('zh-TW')+' 張＋'+(shares%1000)+' 股';
     let marketRecords=CashflowMarket.cached();
+    // 殖利率依據「選年份」：''＝近一年實際；'2025' 等＝照那一年實際發的配息（股價用目前的）。保守模式另存 cashflow-conservative-v1，開保守時這裡一律清空。
+    const yieldBasisKey='cashflow-yield-basis-v1'; let yearBasis='';
+    try{const v=localStorage.getItem(yieldBasisKey); if(/^\d{4}$/.test(v||'')) yearBasis=v;}catch{}
+    const saveBasis=()=>{try{localStorage.setItem(yieldBasisKey,yearBasis||'recent');}catch{}};
+    const basisYears=()=>{const y=+taipeiToday().slice(0,4); return [y-1,y-2,y-3].map(String);};
+    // 某檔在選定年份的每次配息；沒選年份、或那一年資料不足（上市未滿、個股）回 null＝照近一年。
+    const yearPayouts=code=>{if(!yearBasis) return null; const p=marketRecords[code]?.yearly?.[yearBasis];
+      return Array.isArray(p)&&p.length&&p.every(x=>Number.isFinite(x?.amount)&&x.amount>=0&&/^\d{4}-\d{2}-\d{2}$/.test(x.payDate||x.exDate||''))?p:null;};
     const allStocks=()=>[...builtIn,...customStocks.map(s=>({...s,custom:true,name:marketRecords[s.code]?.name||'',note:monthsNote(s.months)}))];
     const visibleStocks=()=>allStocks().filter(s=>!hidden.has(s.code));
     const manualYieldKey='cashflow-manual-yields-v1';
@@ -351,7 +359,8 @@
     function saveManualYields(){try{localStorage.setItem(manualYieldKey,JSON.stringify(manualYields));}catch{}}
     function yieldOf(stock){
       if(Object.hasOwn(manualYields,stock.code)) return manualYields[stock.code]/100;
-      const record=marketRecords[stock.code];
+      const record=marketRecords[stock.code], yp=yearPayouts(stock.code);
+      if(yp&&record?.price>0) return yp.reduce((a,p)=>a+p.amount,0)/record.price;
       return record?record.yield:(stock.yield??0);
     }
     let closingPrices=CashflowMarket.cachedPrices();
@@ -372,6 +381,7 @@
     }
     // 給「股利再投入試算」用：每檔的全年上限、收盤價、每人目前股數。
     let capMap={}, capHold=null;
+    const openActual=new Set(); // 明細視窗裡「近一年實際配息」有展開的代號，下次打開保持展開
     function updatePurchaseQuantities(principal){
       const byCode=Object.fromEntries(allStocks().map(s=>[s.code,s])), split=[], nextDates=[];
       const hold=ledgerHoldings(), exWarns=[]; capMap={}; capHold=hold;
@@ -496,34 +506,30 @@
          }
          if(yearCap!==null&&price&&((allocation[code]||0)>0||useAct)) capMap[code]={code,name:byCode[code]?.name||'',price,yearCap,useAct,alloc:allocation[code]||0,each:each||0,per:useAct?null:perSh,act:Object.fromEntries(act.map(a=>[a.o,a.shares]))};
         }
-        const row=(cells,cls='')=>'<div class="plan-row'+cls+'">'+cells.map(c=>'<span>'+escapeHTML(c)+'</span>').join('')+'</div>';
+        const row=(cells,cls='')=>'<div class="plan-row'+cls+'">'+cells.map(c=>'<span>'+escapeHTML(c).replace('','<small class="est-tag">估</small>')+'</span>').join('')+'</div>';
         card.querySelector('.price-note').innerHTML=
           (plan.length?'<b>未來一年預計配息'+(perSh?'（照分攤分頁的分法）':holders>1?'（'+holders+' 人平分）':'')+'</b>'
             +row(['發放日','除息日','金額'+(perSh?'（'+pName(topO)+'）':holders>1?'（每人）':''),'扣 2.11%'],' head four')
-            +plan.map(x=>row([(x.date?ymd(x.date):payDay(x))+(x.announced?' 公告':' 推估'),x.exDate?ymd(x.exDate):'—',amt(x)+(per(x)?'（'+money(perOf(x))+'）':''),premOf(x)==null?'—':money(premOf(x))],(perSh?(perOf(x)>=premiumThreshold?' over':''):over(x)?' over':'')+' four')).join('')
+            +plan.map(x=>row([(x.date?ymd(x.date):payDay(x))+(x.announced?'':''),x.exDate?ymd(x.exDate):'—',amt(x)+(per(x)?'（'+money(perOf(x))+'）':''),premOf(x)==null?'—':money(premOf(x))],(perSh?(perOf(x)>=premiumThreshold?' over':''):over(x)?' over':'')+' four')).join('')
             +row(['一年合計','',plan.some(x=>x.gross!=null)?money(plan.reduce((a,x)=>a+(x.gross||0),0)-plan.reduce((a,x)=>a+(premOf(x)||0),0)):'—',money(plan.reduce((a,x)=>a+(premOf(x)||0),0))],' four total')
-            +'<small>金額＝全部持有人合計（已扣補充保費），括號是'+(perSh?pName(topO):'每人')+'扣之前的金額；「扣 2.11%」＝這一期全部人合計被扣的補充保費。紅色＝有人單筆滿 2 萬。「推估」＝還沒公告，日期照去年同一期，每單位金額照'+(estMode==='avg'?'近一年平均':'去年同一期')+'。</small>':'')
+            +'<small>金額＝全部人合計（已扣補充保費），括號＝'+(perSh?pName(topO):'每人')+'扣之前；紅色＝有人單筆滿 2 萬；估＝還沒公告，照'+(estMode==='avg'?'近一年平均':'去年同期')+'。</small>':'')
           // 補充保費上限（表格）
           +(capShares===null?'':'<b>不被扣補充保費的上限</b>'
-            +row(['項目','依據','每人'],' head')
-            +row(['下一期',baseWhen.replace(/^下次（|）$/g,'')+'・每單位 '+(+basePer.toFixed(3))+' 元',lotText(capShares)])
-            +(yearCap!==null?row(['全年',yearTop.when+'・每單位 '+(+yearTop.per.toFixed(3))+' 元',lotText(yearCap)]):'')
-            +(useAct?act.map(a=>row(['實際持股',hold.name(a.o)+'（記帳）',lotText(a.shares)],a.shares>capShares&&a.shares<evenShares?' over':'')).join('')
-              :perSh?perSh.map((n,o)=>row(['目前持有',pName(o)+'（分攤）',lotText(n)],n>capShares&&n<evenShares?' over':'')).join('')
-              :each!==null?row(['目前持有',holders>1?holders+' 人平分':'1 人',lotText(each)],capZone==='loss'?' over':''):'')
+            +row(['項目','依據','每人'],' head cap')
+            +row(['下一期',baseWhen.replace(/^下次（|）$/g,'')+'・每單位 '+(+basePer.toFixed(3))+' 元',lotText(capShares)],' cap')
+            +(yearCap!==null?row(['全年',yearTop.when+'・每單位 '+(+yearTop.per.toFixed(3))+' 元',lotText(yearCap)],' cap'):'')
             +(capOver?'<small'+(capZone==='loss'?' class="over"':'')+'>'+(capZone==='loss'
               ?'下一期'+(useAct?escapeHTML(hold.name(top1.o)):perSh?escapeHTML(pName(topO)):'每人')+'超過 '+escapeHTML(lotText(judge-capShares))+'，落在虧損區（到 '+escapeHTML(lotText(evenShares))+'才打平），建議除息前一個交易日前賣出超過的部分。'
               :'下一期'+(useAct?escapeHTML(hold.name(top1.o)):perSh?escapeHTML(pName(topO)):'每人')+'超過 '+escapeHTML(lotText(judge-capShares))+'，雖然會扣 2.11%，但實拿比壓在上限多 '+escapeHTML(money(capGain))+'，持有較划算。')+'</small>':''))
           // 近一年實際配息（表格）：每人＝目前每人股數 × 每單位（有記帳時用持股最多的人）
-          +(actual?'<b>近一年實際配息</b>'
+          +(actual?'<details class="act-more"'+(openActual.has(code)?' open':'')+'><summary>'+(yearPayouts(code)?yearBasis+' 年':'近一年')+'實際配息（'+actual.length+' 次）</summary>'
             +row(['發放日','每單位',useAct?hold.name(top1.o)+'（實際股數）':perSh?pName(topO)+'（目前股數）':'每人（目前股數）'],' head')
             +actual.map(p=>{const g=judge!==null?judge*p.amount:null;
               return row([ymd(p.payDate||p.exDate),p.amount+' 元',g===null?'—':money(g)],g!==null&&g>=premiumThreshold?' over':'');}).join('')
-            +'<small>紅色＝用目前股數領這一期，每人會滿 2 萬。</small>':'')
+            +'<small>紅色＝用目前股數領這一期，每人會滿 2 萬。</small></details>':'')
           // 配置資料（表格）
           +'<b>配置資料</b>'
           +row(['配置金額','',money(budget)])
-          +row(['收盤價',price?(record.priceDate||record.date):'',price?price.toLocaleString('zh-TW',{maximumFractionDigits:4})+' 元':'尚無收盤價'])
           +(holders>1&&rest?row(['分配後餘','',rest+' 股']):'')
           +'<small>以 1 張＝1,000 股估算，未含手續費。</small>';
       });
@@ -617,6 +623,7 @@
     function payoutsOf(stock){
       const record=marketRecords[stock.code];
       if(Object.hasOwn(manualYields,stock.code)||!(record?.price>0)||!Array.isArray(record.payouts)||!record.payouts.length) return null;
+      const yp=yearPayouts(stock.code); if(yp) return yp;
       const ok=record.payouts.every(p=>Number.isFinite(p?.amount)&&p.amount>=0&&/^\d{4}-(0[1-9]|1[0-2])-\d{2}$/.test(p.payDate||p.exDate||''));
       return ok?record.payouts:null;
     }
@@ -637,6 +644,7 @@
     let conservative={on:false,rate:7};
     try{const v=JSON.parse(localStorage.getItem(consKey)||'null'); if(v&&typeof v==='object'){conservative.on=v.on===true; if(Number.isFinite(v.rate)&&v.rate>=0&&v.rate<=30) conservative.rate=v.rate;}}catch{}
     const saveConservative=()=>{try{localStorage.setItem(consKey,JSON.stringify(conservative));}catch{}};
+    if(conservative.on) yearBasis='';
     const consYield=()=>conservative.rate/100;
     const estKey='cashflow-est-v1'; let estMode='same'; try{if(localStorage.getItem(estKey)==='avg') estMode='avg';}catch{}
     function upcomingPayouts(stock,shares,budget){
@@ -646,6 +654,12 @@
         const extra=(marketRecords[stock.code]?.announced||[]).filter(p=>Number.isFinite(p?.amount)&&/^\d{4}-\d{2}-\d{2}$/.test(p.exDate||''));
         // 推估金額：去年同期（預設）或近一年每次配息的平均；日期一律照去年同期。
         const avgAmt=actual.reduce((a,p)=>a+p.amount,0)/actual.length;
+        if(yearPayouts(stock.code)){
+          const roll=(d,k)=>d&&(+d.slice(0,4)+k)+d.slice(4);
+          return actual.map(p=>{const d=p.payDate||p.exDate; let k=1; while(roll(d,k)<=today) k++; return {date:roll(d,k),exDate:roll(p.exDate,k),amount:estMode==='avg'?avgAmt:p.amount,announced:false};})
+            .filter(x=>x.date<=limit).sort((a,b)=>a.date<b.date?-1:1)
+            .map(x=>{const gross=shares==null?null:shares*x.amount; return {...x,gross,net:gross==null?null:netOfPremium(gross)};});
+        }
         const list=actual.map(p=>{const d=p.payDate||p.exDate, announced=d>today; return {date:announced?d:next(d),exDate:announced?p.exDate:next(p.exDate),amount:announced||estMode!=='avg'?p.amount:avgAmt,announced};})
           .concat(extra.map(p=>({date:p.payDate||p.exDate,exDate:p.exDate,amount:p.amount,announced:true})))
           .filter(x=>x.date>today&&x.date<=limit);
@@ -832,7 +846,7 @@
     // 摘要卡片（預估每月配息、每月現金流餘額、年度配息總額）：跟著圖表的「已扣／不扣」切換。
     function renderSummary(q,pay){
       const {fees=0,tax=0}=lastFlow, annual=q.reduce((a,v)=>a+v,0), avg=annual/12, gap=avg-pay;
-      $('#incomeNote').textContent=(conservative.on?'保守試算 '+conservative.rate+'%・':'')+(flowGross
+      $('#incomeNote').textContent=(conservative.on?'保守試算 '+conservative.rate+'%・':yearBasis?'配息照 '+yearBasis+' 年・':'')+(flowGross
         ?'未扣補充保費與 5 月所得稅（已扣時每月 '+money(lastFlow.q.reduce((a,v)=>a+v,0)/12)+'）'
         :(fees>0?'已扣補充保費 '+money(fees)+'／年':'按季度入帳平均攤算')+'・5 月所得稅'+(Math.abs(tax)<1?' 0':tax>0?'補 '+money(tax):'退 '+money(-tax)));
       $('#monthlyIncome').textContent=money(avg); $('#monthlyGap').textContent=(gap>=0?'+':'−')+money(Math.abs(gap)); $('#annualIncome').textContent=money(annual);
@@ -932,18 +946,17 @@
           +(perShow?'<span class="bar-per" style="bottom:calc('+h+'% + 13px)">'+(v/holders/10000).toFixed(1)+'萬</span>':'')+'<span class="bar-val'+(mainView&&v<pay?' neg':'')+'" style="bottom:'+h+'%">'+(mainView?(v>=pay?'+':'−')+(Math.abs(v-pay)/10000).toFixed(1):(v/10000).toFixed(1))+'萬</span><div class="bar'+(v<pay?' short':'')+'" style="height:'+h+'%"></div>'+(pay>0?'<i class="pay-line" style="bottom:'+payAt+'%"></i>':'')+'</div><div class="bar-label">'+months[i].replace('月','')+'</div></div>';}).join('');
     }
     function syncConservative(){
-      document.querySelectorAll('#consToggle button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.cons==='1')===conservative.on)));
+      const sel=$('#yieldBasis'), want=conservative.on?'cons':(yearBasis||'recent');
+      if(sel.dataset.built!==basisYears().join()){sel.innerHTML='<option value="recent">近一年實際</option>'+basisYears().map(y=>'<option value="'+y+'">'+y+' 年</option>').join('')+'<option value="cons">保守</option>'; sel.dataset.built=basisYears().join();}
+      if(yearBasis&&!basisYears().includes(yearBasis)){yearBasis=''; saveBasis();}
+      sel.value=want;
       $('#consRateBox').hidden=!conservative.on; if(document.activeElement!==$('#consRate')) $('#consRate').value=conservative.rate;
     }
     // 分攤分頁也有同一組切換鈕，兩邊共用 conservative 狀態。
     window.getConservative=()=>({on:conservative.on,rate:conservative.rate});
-    window.setConservative=on=>{conservative.on=!!on; saveConservative(); syncConservative(); syncConsYields(); calc();};
-    // 配置工具（預設／推薦／儲存配置、比例說明、資料來源）：預設收起，狀態記在 cashflow-etf-tools-v1。
-    {const box=$('#etfTools'),b=$('#etfToolsFold'),k='cashflow-etf-tools-v1';
-      const set=open=>{box.hidden=!open; b.textContent=open?'收合 ▴':'配置工具 ▾'; b.setAttribute('aria-expanded',String(open));};
-      try{set(localStorage.getItem(k)==='open');}catch{set(false);}
-      b.addEventListener('click',()=>{const open=box.hidden; set(open); try{localStorage.setItem(k,open?'open':'closed');}catch{}});}
-    $('#consToggle').addEventListener('click',event=>{const b=event.target.closest('button[data-cons]'); if(!b) return; conservative.on=b.dataset.cons==='1'; saveConservative(); syncConservative(); syncConsYields(); calc();});
+    window.setConservative=on=>{conservative.on=!!on; yearBasis=''; saveBasis(); saveConservative(); syncConservative(); syncConsYields(); calc();};
+    window.getYieldBasis=()=>({cons:conservative.on,rate:conservative.rate,year:yearBasis});
+    $('#yieldBasis').addEventListener('change',event=>{const v=event.target.value; conservative.on=v==='cons'; yearBasis=/^\d{4}$/.test(v)?v:''; saveBasis(); saveConservative(); syncConservative(); syncConsYields(); calc();});
     $('#consRate').addEventListener('input',event=>{const v=Number(event.target.value); if(event.target.value===''||!Number.isFinite(v)||v<0||v>30) return; conservative.rate=v; saveConservative(); syncConsYields(); calc();});
     syncConservative();
     {const f=$('#reinvestFold'),k='cashflow-reinvest-fold-v1'; try{if(localStorage.getItem(k)==='closed') f.open=false;}catch{} f.addEventListener('toggle',()=>{try{localStorage.setItem(k,f.open?'open':'closed');}catch{}});}
@@ -975,7 +988,7 @@
           +'<div class="stock-meta"><output class="buy-quantity"></output><small class="yield-source"></small><button type="button" class="yield-auto">恢復自動</button></div>'
           +'<div class="stock-pay"><strong class="next-pay"></strong><span class="pay-status"></span></div>'
           +'<div class="room-line" hidden></div>'
-          +'<details class="stock-more"><summary>明細</summary><div class="price-note"></div></details></div>').join('')+'<div class="allocation-total"><span>配置合計 <small id="allocWarn"></small></span><strong id="allocationTotal">0%</strong></div><div class="per-person" id="perPerson" hidden></div>'
+          +'<div class="stock-more"><button type="button" class="link-btn detail-open">明細 ›</button><div class="price-note" hidden></div></div></div>').join('')+'<div class="allocation-total"><span>配置合計 <small id="allocWarn"></small></span><strong id="allocationTotal">0%</strong></div><div class="per-person" id="perPerson" hidden></div>'
         : '<p class="empty-stocks">尚未選擇任何標的。<button type="button" class="link-btn" data-goto="settings" data-scroll="#pickerCard">到設定頁勾選或新增</button></p>';
       renderPicker();
       applyMarketRecords();
@@ -1012,11 +1025,18 @@
       document.querySelectorAll('#stocks .stock').forEach(card=>{
         const stock=byCode[card.dataset.code]; if(!stock) return;
         const input=card.querySelector('.yield-input'), actual=card.querySelector('.yield-actual'), real=(yieldOf(stock)*100).toFixed(2);
-        input.readOnly=conservative.on; input.classList.toggle('cons',conservative.on);
-        input.title=conservative.on?'保守試算中，殖利率統一用右上角的 '+conservative.rate+'%；要修改請切回「近一年實際」':'';
+        const manual=Object.hasOwn(manualYields,stock.code), yp=!conservative.on&&!manual&&yearBasis?yearPayouts(stock.code):null, rec=marketRecords[stock.code];
+        const lock=conservative.on||!!yp;
+        input.readOnly=lock; input.classList.toggle('cons',lock);
+        input.title=conservative.on?'保守試算中，殖利率統一用右上角的 '+conservative.rate+'%；要修改請切回「近一年實際」':yp?'照 '+yearBasis+' 年實際配息計算；要修改請切回「近一年實際」':'';
         if(conservative.on) input.value=Number(conservative.rate).toFixed(2);
         else if(document.activeElement!==input) input.value=real;
-        if(actual){actual.hidden=!conservative.on; actual.textContent='實際 '+real+'%';}
+        if(actual){
+          if(conservative.on){actual.hidden=false; actual.classList.remove('short'); actual.textContent='實際 '+real+'%';}
+          else if(yearBasis&&!manual){actual.hidden=false; actual.classList.toggle('short',!yp);
+            actual.textContent=yp?'近一年 '+(rec?.yield!=null?(rec.yield*100).toFixed(2):'—')+'%':yearBasis+' 年資料不足，用近一年';}
+          else {actual.hidden=true; actual.classList.remove('short');}
+        }
       });
     }
     $('#stocks').addEventListener('input',event=>{
@@ -1069,7 +1089,7 @@
       if(updatingYields){refreshQueued=true; return;}
       updatingYields=true;
       $('#refreshYields').disabled=true;
-      $('#marketStatus').textContent='正在向證交所取得資料…';
+      $('#marketStatus').textContent='正在向證交所取得資料…'; $('#marketStatus').classList.remove('warn');
       try{
         const list=allStocks();
         const frequencies=Object.fromEntries(list.map(s=>[s.code,s.months.length]));
@@ -1087,10 +1107,11 @@
         applyMarketRecords(codes);
         const checkedAt=new Date().toLocaleString('zh-TW',{timeZone:'Asia/Taipei',hour12:false});
         $('#marketStatus').textContent=codes.length
-          ?'已取得 '+codes.length+'/'+list.length+' 檔資料；查詢時間 '+checkedAt+'（台北）。'+(codes.length<list.length?'其餘保留上次資料或內建試算值，詳見各檔標示。':'資料日期詳見各檔標示。')+notes
-          :'更新失敗，保留上次資料或內建試算值。請確認網路，或確認 data/market.js 存在。'+notes;
+          ?'已更新 '+codes.length+'/'+list.length+' 檔・'+checkedAt.replace(/^\d{4}\//,'').replace(/:\d{2}$/,'')+(codes.length<list.length?'；其餘用上次資料或內建值。':'。')+notes
+          :'更新失敗，保留上次資料或內建試算值。請確認網路後再按「更新殖利率」。'+notes;
+        $('#marketStatus').classList.toggle('warn',!codes.length||codes.length<list.length||!!notes);
       }catch{
-        $('#marketStatus').textContent='更新失敗，保留上次資料或內建試算值，請稍後重試。';
+        $('#marketStatus').textContent='更新失敗，保留上次資料或內建試算值，請稍後重試。'; $('#marketStatus').classList.add('warn');
       }finally{
         updatingYields=false;
         $('#refreshYields').disabled=false;
@@ -1178,6 +1199,36 @@
         +(s.note?'<p class="family-note">'+e(s.note)+'</p>':'')).join('')+'<p class="family-note">'+e(d.foot)+'</p>';
     }
     let familyNow=null;
+    // 對話視窗共用（所有 dialog，包含記帳頁的匯出／匯入）：右上角加 ×；開著時按手機返回手勢／返回鍵只關視窗，不會離開網站。
+    // 做法：打開時在瀏覽紀錄多推一筆；按返回＝關掉最上層的視窗；用 ×、點外面、Esc 關掉時把那一筆退掉。
+    (()=>{const P=window.HTMLDialogElement?.prototype, orig=P?.showModal; if(!orig) return; let skipPop=0;
+      P.showModal=function(){
+        if(!this.querySelector('.dlg-x')){const x=document.createElement('button'); x.type='button'; x.className='dlg-x'; x.setAttribute('aria-label','關閉'); x.textContent='×';
+          x.addEventListener('click',()=>this.close());
+          const head=this.querySelector('.detail-head'); if(head){const old=head.querySelector('.link-btn'); if(old) old.hidden=true; head.append(x);} else this.prepend(x);}
+        orig.call(this);
+        if(!this._cfHist){this._cfHist=true; this._cfPopped=false; try{history.pushState({cfDialog:true},'');}catch{}
+          this.addEventListener('close',()=>{this._cfHist=false; if(this._cfPopped) return; skipPop++; history.back();},{once:true});}
+      };
+      addEventListener('popstate',()=>{if(skipPop){skipPop--; return;}
+        const open=[...document.querySelectorAll('dialog[open]')].pop(); if(open){open._cfPopped=true; open.close();}});
+    })();
+    // 明細：點卡片的「明細」用對話視窗顯示那一檔的明細（內容照卡片裡隱藏的 .price-note）。
+    {const dlg=$('#detailDialog'), close=()=>{dlg.close?dlg.close():dlg.removeAttribute('open');};
+      $('#stocks').addEventListener('click',e=>{const b=e.target.closest('.detail-open'); if(!b) return;
+        const card=b.closest('.stock'), code=card.dataset.code;
+        $('#detailTitle').textContent=(card.querySelector('.stock-name')?.textContent||code)+' 明細';
+        const body=$('#detailBody'); body.innerHTML=card.querySelector('.price-note').innerHTML;
+        const am=body.querySelector('.act-more'); if(am) am.open=openActual.has(code);
+        am?.addEventListener('toggle',ev=>{if(ev.target.open) openActual.add(code); else openActual.delete(code);});
+        dlg.showModal?dlg.showModal():dlg.setAttribute('open',''); body.scrollTop=0;});
+      $('#closeDetail').addEventListener('click',close);
+      dlg.addEventListener('click',e=>{if(e.target===dlg) close();});} // 點視窗外面也會關
+    // 配息標的卡片最下面的「計算說明」「資料來源」：各自用對話視窗顯示。
+    document.querySelectorAll('[data-note]').forEach(b=>{const dlg=$('#'+b.dataset.note+'Dialog'), close=()=>{dlg.close?dlg.close():dlg.removeAttribute('open');};
+      b.addEventListener('click',()=>{dlg.showModal?dlg.showModal():dlg.setAttribute('open','');});
+      dlg.querySelector('[data-close-note]').addEventListener('click',close);
+      dlg.addEventListener('click',e=>{if(e.target===dlg) close();});});
     $('#openFamily').addEventListener('click',()=>{familyNow=familyData(); $('#familyView').innerHTML=familyHTML(familyNow); $('#copyFamily').textContent='一鍵複製'; const d=$('#familyDialog'); d.showModal?d.showModal():d.setAttribute('open','');});
     $('#closeFamily').addEventListener('click',()=>{const d=$('#familyDialog'); d.close?d.close():d.removeAttribute('open');});
     $('#copyFamily').addEventListener('click',async()=>{const text=familyText(familyNow||familyData());
@@ -1237,7 +1288,7 @@
     window.setLoanMode=mode=>{loanMode=mode==='actual'?'actual':'trial'; try{localStorage.setItem(loanModeKey,loanMode);}catch{} window.applyLoanMode();};
     $('#loanModeToggle').addEventListener('click',event=>{const b=event.target.closest('button[data-loanmode]'); if(b) window.setLoanMode(b.dataset.loanmode);});
     // The button recalculates and also pulls the latest TWSE yields, so every number on the page is current.
-    const showToday=()=>{$('#today').textContent='試算工具 · '+new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());};
+    const showToday=()=>{if(!$('#today')) return; $('#today').textContent='試算工具 · '+new Intl.DateTimeFormat('zh-TW',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());};
     let recalcTimer;
     $('#recalc').addEventListener('click',async()=>{
       const button=$('#recalc'); clearTimeout(recalcTimer);
@@ -1253,8 +1304,8 @@
     refreshYields();
     setInterval(() => { if (!document.hidden) refreshYields(); }, 60 * 60 * 1000);
   </script>
-  <script src="insight.js?v=20261206g"></script>
-  <script src="投資-分攤.js?v=20261206g"></script>
-  <script src="ledger.js?v=20261206g"></script>
+  <script src="insight.js?v=20261206j"></script>
+  <script src="投資-分攤.js?v=20261206j"></script>
+  <script src="ledger.js?v=20261206j"></script>
 </body>
 </html>
