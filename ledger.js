@@ -148,6 +148,7 @@
       <article class="card"><div class="section-head"><div><h2>持股</h2><p class="sub" id="posNote">由下方買賣紀錄自動加總，市值用最新收盤價。</p></div></div>
         <div class="table-wrap"><table class="ledger-table" id="posTable"></table></div>
       </article>
+      <div id="reportSlot" style="display:contents"></div>
       <article class="card"><div class="section-head"><div><h2>買賣紀錄</h2><p class="sub">代號從試算頁顯示的標的選；手續費選券商折數（最低 20 元），證交稅賣出時才收。</p></div></div>
         <form class="ledger-add trade-add" id="tradeAdd">
           <input type="date" name="date" required aria-label="日期">
@@ -168,7 +169,7 @@
         <p class="sub ledger-msg" id="tradeMsg" role="status" aria-live="polite"></p>
         <div class="ledger-list" id="tradeList"></div>
       </article>
-      <article class="card"><div class="section-head"><div><h2>配息入帳</h2><p class="sub">有買進紀錄的 ETF，發放日一到會依除息前持股自動新增（標「自動」）；金額不對時按「編輯」修改，不要的按 × 刪除。補充保費留空時，單筆滿 2 萬以 2.11% 估算；匯費留空扣設定頁的預設匯費。按「再投入」可把這次配息帶到試算頁的股利再投入試算。</p></div></div>
+      <article class="card"><div class="section-head"><div><h2>配息入帳</h2><p class="sub">有買進紀錄的 ETF，發放日一到會依除息前持股自動新增（標「自動」）；金額不對時按「編輯」修改，不要的按 × 刪除。補充保費留空時，單筆滿 2 萬以 2.11% 估算；匯費留空扣設定頁的預設匯費。按「再投入」可把這次配息帶到下方的股利再投入試算。</p></div></div>
         <form class="ledger-add div-add" id="divAdd">
           <input type="date" name="date" required aria-label="入帳日">
           <select name="owner" class="owner-pick" aria-label="持有人"></select>
@@ -183,12 +184,13 @@
         <p class="sub ledger-msg" id="divMsg" role="status" aria-live="polite"></p>
         <div class="ledger-list" id="divList"></div>
       </article>
+      <div id="reinvestSlot" hidden></div>
       <article class="card"><div class="section-head"><div><h2>年度報稅彙總</h2><p class="sub">依配息入帳紀錄（入帳日）加總，5 月報稅時對照。實際股利所得、利息所得等分類以扣繳憑單或國稅局所得資料為準。</p></div></div>
         <div class="owner-chips" id="taxYears" role="group" aria-label="年度"></div>
         <div class="table-wrap"><table class="ledger-table" id="taxTable"></table></div>
         <p class="sub" id="taxNoteLedger"></p>
       </article>
-      <article class="card"><div class="section-head"><div><h2>備份</h2><p class="sub">資料只存在這個瀏覽器。手機和電腦不會同步，清除瀏覽器資料會消失；請定期按「匯出」複製到 LINE 保存，換裝置時再「匯入」貼上。</p></div></div>
+      <article class="card" id="backupCard"><div class="section-head"><div><h2>備份</h2><p class="sub">資料只存在這個瀏覽器。手機和電腦不會同步，清除瀏覽器資料會消失；請定期按「匯出」複製到 LINE 保存，換裝置時再「匯入」貼上。</p></div></div>
         <div class="toolbar"><button type="button" class="allocation-preset" id="openExport">匯出</button><button type="button" class="allocation-preset" id="openImport">匯入</button><button type="button" class="link-btn" id="exportCSV" title="買賣與配息紀錄，可用 Excel 開啟">匯出 Excel（CSV）</button></div>
         <dialog class="backup-dialog" id="exportDialog"><h3>匯出備份</h3>
           <p class="sub">按「一鍵複製」後，貼到 LINE（例如傳給自己或 Keep 筆記）保存。</p>
@@ -207,6 +209,8 @@
       </article>
     </div>`;
 
+  // 股利再投入試算：卡片與程式在 index.html（試算頁載入時就綁好事件），這裡把整張卡片搬到「配息入帳」下面。
+  { const card = document.querySelector('.card-reinvest'), slot = $('#reinvestSlot'); if (card && slot) slot.replaceWith(card); }
   const setEl = $('#settingsMore');
   setEl.innerHTML = `
     <article class="card"><div class="section-head"><div><h2>持有人</h2><p class="sub">股票平均分給名單上的人持有，人數就是名單的人數。補充保費以每人每筆是否滿 2 萬判斷；記帳的買賣、配息也記在各人名下。</p></div></div>
@@ -461,7 +465,8 @@
       data.dividends.filter(d => d.code === x.code && d.date === x.date).forEach(d => { const o = ownerOf(d); byOwner[o] = (byOwner[o] || 0) + netOf(d); });
       if (typeof window.setReinvestAmounts !== 'function') return;
       window.setReinvestAmounts(byOwner);
-      showPage('calc'); setTimeout(() => document.querySelector('.card-reinvest')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+      const fold = $('#reinvestFold'); if (fold) fold.open = true;
+      setTimeout(() => document.querySelector('.card-reinvest')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
       return;
     }
     const saveBtn = event.target.closest('[data-save]');
@@ -580,22 +585,24 @@
     });
     if (added.length) { save(); msg('#divMsg', '已自動新增 ' + added.length + ' 筆配息：' + added.join('、') + '。金額以除息前持股估算，已扣匯費 ' + wireFee() + ' 元，請對照存摺修改。'); }
   }
-  // 給「分析」分頁的實際成績單：全部持有人合計。
-  window.ledgerReport = () => {
+  // 給實際成績單（記帳頁）與持股集中度（分析頁）：owner 省略時為全部持有人合計。
+  window.ledgerReport = (owner = 'all') => {
     autoDividends();
-    const s = loanStatus(), pos = positions('all'), year = today().slice(0, 4);
+    const s = loanStatus(), pos = positions(owner), year = today().slice(0, 4);
     const sum = (list, f) => list.reduce((a, x) => a + f(x), 0);
-    const divs = data.dividends, divYear = divs.filter(x => x.date?.startsWith(year));
+    const own = x => owner === 'all' || ownerOf(x) === owner;
+    const trades = data.trades.filter(own), divs = data.dividends.filter(own), divYear = divs.filter(x => x.date?.startsWith(year));
     return {
-      hasTrades: data.trades.length > 0, loan: s, year,
+      hasTrades: trades.length > 0, loan: s, year,
       cost: sum(pos, p => p.cost), value: sum(pos, p => p.value), unrealized: sum(pos, p => p.unrealized), realized: sum(pos, p => p.realized),
-      tradeFees: sum(data.trades, t => num(t.fee) + num(t.tax)),
+      tradeFees: sum(trades, t => num(t.fee) + num(t.tax)),
       divNet: sum(divs, netOf), divPremium: sum(divs, x => num(x.premium)), divCount: divs.length,
       divYearNet: sum(divYear, netOf), divYearGross: sum(divYear, x => num(x.amount)),
       positions: pos.filter(p => p.shares > 0).map(p => ({ code: p.code, value: p.value, shares: p.shares })),
-      firstTrade: [...data.trades].sort(byDate)[0]?.date || ''
+      firstTrade: [...trades].sort(byDate)[0]?.date || ''
     };
   };
+  window.ledgerView = () => ({ owner: viewOwner, name: viewOwner === 'all' ? '' : ownerName(viewOwner) });
   let lastLoanSig = '';
   function renderLedger() {
     autoDividends();
@@ -605,6 +612,7 @@
     $('#loanBrief').textContent = s ? loanBriefText(s) + (data.rates.length ? '・利率變動 ' + data.rates.length + ' 筆' : '') : '尚未填寫';
     // 貸款實際條件或利率變動改了：試算頁在「實際」模式時跟著重算。
     const loanSig = JSON.stringify([data.loan, data.rates]);
+    if (typeof window.renderReportCard === 'function') window.renderReportCard();
     if (loanSig !== lastLoanSig) { lastLoanSig = loanSig; if (typeof window.applyLoanMode === 'function') window.applyLoanMode(); }
     const divYear = data.dividends.filter(x => mine(x) && x.date?.startsWith(year)), divNet = divYear.reduce((a, x) => a + netOf(x), 0);
     $('#ledgerSummary').innerHTML =
@@ -662,13 +670,15 @@
       : '<div class="ledger-row"><span>' + escapeHTML(x.date) + '</span>' + tag(x) + '<strong>' + escapeHTML(x.code) + '</strong>'
         + (x.auto ? '<span class="auto-tag" title="除息日 ' + escapeHTML(x.exDate || '') + '・' + num(x.shares) + ' 股 × ' + num(x.perUnit) + ' 元">' + (x.edited ? '自動・已改' : '自動') + '</span>' : '')
         + '<span>' + money(num(x.amount)) + '</span><span>保費 ' + num(x.premium) + '</span><span>匯費 ' + feeOf(x) + '</span><span>入帳 ' + money(netOf(x)) + '</span>'
-        + '<button type="button" class="link-btn" data-reinvest="' + x.id + '" title="把這次 ' + escapeHTML(x.code) + ' 配息（同一天全部持有人合計的入帳金額）帶到試算頁的股利再投入試算（每人填進自己的區塊）">再投入</button><button type="button" class="link-btn row-edit" data-edit="' + x.id + '">編輯</button><button type="button" class="row-del" data-del="dividends:' + x.id + '" aria-label="刪除">×</button></div>');
+        + '<button type="button" class="link-btn" data-reinvest="' + x.id + '" title="把這次 ' + escapeHTML(x.code) + ' 配息（同一天每人的入帳金額）帶到下方的股利再投入試算（每人填進自己的區塊）">再投入</button><button type="button" class="link-btn row-edit" data-edit="' + x.id + '">編輯</button><button type="button" class="row-del" data-del="dividends:' + x.id + '" aria-label="刪除">×</button></div>');
   }
 
   window.renderLedger = renderLedger;
   ['#tradeAdd', '#divAdd'].forEach(sel => { $(sel).date.value = today(); });
   if (feeModes.some(([v]) => v === data.prefs?.feeMode)) $('#tradeAdd').feeMode.value = data.prefs.feeMode;
   renderLedger(); // 也會套用試算頁的試算／實際模式
+  // 備份卡搬到設定頁最下面（事件已在上面綁好，搬節點不影響）。
+  { const bk = $('#backupCard'); if (bk) setEl.appendChild(bk); }
   // 網址帶 #split 等分頁名稱時直接開那一頁（舊的分攤頁會轉到 index.html#split）。
   const fromHash = location.hash.slice(1);
   showPage(pages.includes(fromHash) ? fromHash : pinned);

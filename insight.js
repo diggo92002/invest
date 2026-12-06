@@ -1,9 +1,9 @@
 // 「分析」分頁：用試算頁目前的數字做幾種情境，回答「撐不撐得住、會變成怎樣」。
 // 讀取主程式的 window.lastCalc（calc() 每次重算時更新）與 $, money, dividendTax, holders, capMap, visibleStocks, allocation；
-// 實際成績單讀 ledger.js 的 window.ledgerReport()。
+// 持股集中度讀 ledger.js 的 window.ledgerReport()；實際成績單（renderReportCard）顯示在記帳追蹤頁。
 // 簡化假設：配息平均分到每月；殖利率以「市值」計（股價變動時股息跟著變）；所得稅依當年股利逐年計算。
 const insightKey = 'cashflow-insight-v1';
-let insightPrefs = { yield: null, birthYear: 1979, retireAge: 60, growth: 0, living: 50000 };
+let insightPrefs = { stressTab: 0, yield: null, birthYear: 1979, retireAge: 60, growth: 0, living: 50000 };
 try { insightPrefs = { ...insightPrefs, ...(JSON.parse(localStorage.getItem(insightKey) || '{}') || {}) }; } catch {}
 const saveInsight = () => { try { localStorage.setItem(insightKey, JSON.stringify(insightPrefs)); } catch {} };
 
@@ -92,10 +92,8 @@ function renderInsight() {
   const retireRow = retireIdx >= 1 && retireIdx <= proj.rows.length ? proj.rows[retireIdx - 1] : null;
   const retireIncome = retireRow ? retireRow.net / 12 - (retireRow.B > 0.5 ? c.pay : 0) : null;
 
-  // 8. 實際成績單（記帳追蹤）
+  // 8. 記帳追蹤的實際持股（給持股集中度）
   const rep = typeof window.ledgerReport === 'function' ? window.ledgerReport() : null;
-  const interestPaid = rep?.loan ? rep.loan.interestAll : 0;
-  const actualGain = rep ? rep.unrealized + rep.realized + rep.divNet - interestPaid : 0;
 
   // 9. 持股集中度：試算配置比例；有記帳持股時另看實際市值。
   const plan = visibleStocks().filter(s => (allocation[s.code] || 0) > 0).map(s => ({ code: s.code, name: s.name || '', note: s.note || '', w: (allocation[s.code] || 0) / 100 }));
@@ -123,17 +121,7 @@ function renderInsight() {
       <div class="metric"><div class="label">預備金</div><div class="value">${c.reserve >= reserveNeed ? '足夠' : '差 ' + money(reserveNeed - c.reserve)}</div><div class="delta">建議 6 個月月付金 ${money(reserveNeed)}</div></div>
     </section>
     <div class="ledger-grid">
-      <article class="card"><div class="section-head"><div><h2>實際成績單</h2><p class="sub">依記帳追蹤的紀錄（全部持有人合計）。實際損益＝未實現＋已實現＋已領淨股息－已繳房貸利息；買賣手續費與證交稅已含在成本與已實現損益裡。</p></div></div>
-        ${rep && rep.hasTrades ? `<div class="table-wrap"><table class="ledger-table">
-          ${row(['投入成本', money(rep.cost)])}${row(['目前市值', money(rep.value) + '<small>未實現 ' + gapCell(rep.unrealized) + (rep.realized ? '・已實現 ' + gapCell(rep.realized) : '') + '</small>'])}
-          ${row(['已領淨股息', money(rep.divNet) + '<small>' + rep.divCount + ' 筆・已扣補充保費 ' + money(rep.divPremium) + '</small>'])}
-          ${row(['已繳房貸利息', rep.loan ? money(interestPaid) + '<small>已繳 ' + rep.loan.paid + '／' + rep.loan.n + ' 期</small>' : '<small>記帳追蹤尚未填貸款，未扣利息</small>'])}
-          ${row(['<strong>實際損益</strong>', '<strong>' + gapCell(actualGain) + '</strong>' + (rep.firstTrade ? '<small>自 ' + rep.firstTrade + ' 第一筆買進起</small>' : '')])}
-          ${row([rep.year + ' 年已領', money(rep.divYearNet) + '<small>扣費前 ' + money(rep.divYearGross) + '；試算全年約 ' + money(c.divGross - c.fees) + '（扣補充保費、未扣所得稅）' + '</small>'])}
-        </table></div><p class="sub">「試算全年」依試算頁的貸款與配置計算；實際買進金額不同時兩者不能直接比。</p>`
-        : '<p class="sub">在「記帳追蹤」填入貸款與買進紀錄後，這裡會顯示實際賺多少（股息、價差扣掉已繳利息）。</p>'}
-      </article>
-      <article class="card"><div class="section-head"><div><h2>最壞情況</h2><p class="sub">配息少 20%、房貸利率升 1%、股價跌 30% 同時發生。</p></div></div>
+      <article class="card"><div class="section-head"><div><h2>壓力測試</h2><p class="sub">最壞情況：配息少 20%、房貸利率升 1%、股價跌 30% 同時發生。</p></div></div>
         <div class="table-wrap"><table class="ledger-table">
           ${row(['每月淨配息', money(worst.net) + '<small>目前 ' + money(netNow) + '</small>'])}
           ${row(['月付金', money(worst.pay) + '<small>目前 ' + money(c.pay) + '</small>'])}
@@ -141,15 +129,14 @@ function renderInsight() {
           ${row(['持股市值', money(worst.value) + '<small>淨資產 ' + gapCell(worst.worth) + '</small>'])}
           ${row(['預備金能撐', worst.gap >= 0 ? '不用動用預備金' : c.reserve > 0 ? '約 ' + (worst.months >= 120 ? '10 年以上' : Math.floor(worst.months) + ' 個月') + '<small>不投入 ' + money(c.reserve) + ' ÷ 每月缺 ' + money(-worst.gap) + '</small>' : '<span class="down">沒有預備金，每月要另外補 ' + money(-worst.gap) + '</span>'])}
         </table></div><p class="sub">股價跌不影響配息夠不夠付，但缺錢要賣股時會賣在低點；預備金撐得越久，越不用在低點賣。</p>
-      </article>
-      <article class="card"><div class="section-head"><div><h2>配息變少時</h2><p class="sub">每月淨配息已扣補充保費與所得稅；月付金 ${money(c.pay)}。</p></div></div>
-        <div class="table-wrap"><table class="ledger-table">${head(['殖利率', '每月淨配息', '每月餘額'])}${stressRows.map(r => row([pct(r.v) + (Math.abs(r.v - yNow) < 0.0006 ? '（目前）' : ''), money(r.net), gapCell(r.gap)])).join('')}</table></div>
-      </article>
-      <article class="card"><div class="section-head"><div><h2>房貸利率上升時</h2><p class="sub">配息維持目前水準（每月淨 ${money(netNow)}）。</p></div></div>
-        <div class="table-wrap"><table class="ledger-table">${head(['利率', '月付金', '每月餘額'])}${rateRows.map(r => row([(r.r * 100).toFixed(2) + '%' + (r.r === baseRate ? '（目前）' : ''), money(r.p), gapCell(r.gap)])).join('')}</table></div>
-      </article>
-      <article class="card"><div class="section-head"><div><h2>股價下跌時（現在）</h2><p class="sub">淨資產＝持股市值＋不投入存款－貸款。股價跌不影響配息是否夠付，但會影響要賣股時的金額。</p></div></div>
-        <div class="table-wrap"><table class="ledger-table">${head(['跌幅', '持股市值', '淨資產'])}${dropRows.map(r => row([r.d ? '−' + Math.round(r.d * 100) + '%' : '不跌', money(r.H), gapCell(r.worth)])).join('')}</table></div>
+        <h3 class="ledger-h3">單一狀況</h3>
+        <div class="mode-toggle ins-tabs" id="insStressTabs" role="group" aria-label="單一狀況"><button type="button" data-st="0" aria-pressed="${insightPrefs.stressTab == 0}">配息變少</button><button type="button" data-st="1" aria-pressed="${insightPrefs.stressTab == 1}">利率上升</button><button type="button" data-st="2" aria-pressed="${insightPrefs.stressTab == 2}">股價下跌</button></div>
+        <div data-stp="0" ${insightPrefs.stressTab == 0 ? '' : 'hidden'}><p class="sub">每月淨配息已扣補充保費與所得稅；月付金 ${money(c.pay)}。</p><div class="table-wrap"><table class="ledger-table">${head(['殖利率', '每月淨配息', '每月餘額'])}${stressRows.map(r => row([pct(r.v) + (Math.abs(r.v - yNow) < 0.0006 ? '（目前）' : ''), money(r.net), gapCell(r.gap)])).join('')}</table></div>
+      </div>
+        <div data-stp="1" ${insightPrefs.stressTab == 1 ? '' : 'hidden'}><p class="sub">配息維持目前水準（每月淨 ${money(netNow)}）。</p><div class="table-wrap"><table class="ledger-table">${head(['利率', '月付金', '每月餘額'])}${rateRows.map(r => row([(r.r * 100).toFixed(2) + '%' + (r.r === baseRate ? '（目前）' : ''), money(r.p), gapCell(r.gap)])).join('')}</table></div>
+      </div>
+        <div data-stp="2" ${insightPrefs.stressTab == 2 ? '' : 'hidden'}><p class="sub">淨資產＝持股市值＋不投入存款－貸款。股價跌不影響配息是否夠付，但會影響要賣股時的金額。</p><div class="table-wrap"><table class="ledger-table">${head(['跌幅', '持股市值', '淨資產'])}${dropRows.map(r => row([r.d ? '−' + Math.round(r.d * 100) + '%' : '不跌', money(r.H), gapCell(r.worth)])).join('')}</table></div>
+      </div>
       </article>
       <article class="card"><div class="section-head"><div><h2>持股集中度</h2><p class="sub">依試算頁的配置比例${actualTotal ? '；右欄為記帳追蹤的實際市值占比' : ''}。</p></div></div>
         ${plan.length ? `<div class="table-wrap"><table class="ledger-table">${head(['標的', '類型', '配置' + (actualTotal ? '／實際' : '')])}${plan.map(x => { const a = actualPos.find(p => p.code === x.code); return row([x.code + '<small>' + escapeHTML(x.name) + '</small>', escapeHTML(x.note.split('·').pop().trim() || '—'), pct(x.w) + (actualTotal ? '／' + (a ? pct(a.value / actualTotal) : '0%') : '')]); }).join('')}
@@ -166,21 +153,19 @@ function renderInsight() {
       <article class="card"><div class="section-head"><div><h2>長期推估（剩的再投入）</h2><p class="sub">殖利率固定（以市值計）；從 ${startYear} 年起算，貸款 ${loanYears} 年。</p></div></div>
         <div class="insight-form"><label>推估殖利率 <input type="number" id="insYield" step="0.1" min="0" max="30" value="${(y * 100).toFixed(1)}"> %</label><button type="button" class="link-btn" id="insYieldReset">用目前 ${pct(yNow)}</button>
           <label>股價每年 <input type="number" id="insGrowth" step="0.5" min="-20" max="20" value="${(growth * 100).toFixed(1)}"> %</label>
-          <label>出生年 <input type="number" id="insBirth" min="1930" max="2010" value="${insightPrefs.birthYear}"></label><label>退休年齡 <input type="number" id="insRetire" min="40" max="80" value="${insightPrefs.retireAge}"></label></div>
+          <label>出生年 <input type="number" id="insBirth" min="1930" max="2010" value="${insightPrefs.birthYear}"></label><label>退休年齡 <input type="number" id="insRetire" min="40" max="80" value="${insightPrefs.retireAge}"></label><label>每月生活費 <input type="number" id="insLiving" step="1000" min="0" value="${living}" style="width:90px"> 元</label></div>
         <div class="table-wrap"><table class="ledger-table">${head(['第幾年', '持股市值', '剩餘貸款', '淨資產', '每月淨股息'])}${marks.map(k => { const r = proj.rows[k - 1]; return row([k + '（' + (startYear + k - 1) + '）' + (k === retireIdx ? ' 退休' : '') + (k === loanYears ? ' 還清' : '') + (k === proj.feeYear ? ' 開始被扣' : ''), wan(r.H), wan(r.B), wan(r.worth), money(r.net / 12)]); }).join('')}</table></div>
         <p class="sub ${proj.feeYear ? 'down' : ''}">${capValue === Infinity ? '補充保費上限：試算頁沒有可計算的標的。' : proj.feeYear
           ? '⚠ 再投入到' + yr(proj.feeYear) + '，持股會超過全家「每一期都不被扣」的上限（目前股價約 ' + wan(capValue) + '，' + holders + ' 人合計），之後配息會被扣 2.11%（已計入推估）。到時可改買其他標的、改用其他家人名義，或把多的錢拿去還房貸。'
           : '✓ 試算期間內，持股都不會超過全家每一期不被扣的上限（目前股價約 ' + wan(capValue) + '）。'}</p>
         <p class="sub">股價每年 ${(growth * 100).toFixed(1)}%：股價漲跌會讓市值與股息同步變動（殖利率以市值計）。貸款還清前會先扣月付金，「每月淨股息」是扣月付金前的金額。</p>
-      </article>
-      <article class="card"><div class="section-head"><div><h2>退休後每月收入</h2><p class="sub">退休那年（${retireYear} 年、${insightPrefs.retireAge} 歲）的每月淨股息${holders > 1 ? '（' + holders + ' 人合計）' : ''}，與每月生活費比較。</p></div></div>
-        <div class="insight-form"><label>每月生活費 <input type="number" id="insLiving" step="1000" min="0" value="${living}" style="width:90px"> 元</label></div>
+        <h3 class="ledger-h3">退休後每月收入</h3><p class="sub">退休那年（${retireYear} 年、${insightPrefs.retireAge} 歲）的每月淨股息${holders > 1 ? '（' + holders + ' 人合計）' : ''}，與每月生活費比較。</p>
         ${retireRow ? `<div class="table-wrap"><table class="ledger-table">
           ${row(['每月淨股息', money(retireRow.net / 12)])}
           ${retireRow.B > 0.5 ? row(['房貸還沒還清', '−' + money(c.pay) + '<small>剩餘 ' + wan(retireRow.B) + '</small>']) : ''}
           ${row(['可用來生活', money(retireIncome)])}
           ${living ? row(['生活費', money(living)]) + row(['<strong>能付幾成</strong>', '<strong class="' + (retireIncome >= living ? 'up' : 'down') + '">' + pct(Math.max(0, retireIncome) / living) + '</strong>' + (retireIncome < living ? '<small>每月還差 ' + money(living - retireIncome) + '</small>' : '<small>每月多 ' + money(retireIncome - living) + '</small>')]) : ''}
-        </table></div><p class="sub">依上方長期推估的殖利率與股價假設；未含勞保、勞退等其他退休收入。</p>`
+        </table></div><p class="sub">依上面的殖利率與股價假設；未含勞保、勞退等其他退休收入。</p>`
         : '<p class="sub">退休年份不在推估期間內（' + startYear + '～' + (startYear + years - 1) + ' 年），請調整出生年或退休年齡。</p>'}
       </article>
     </div>
@@ -193,5 +178,33 @@ function renderInsight() {
   setPref('#insBirth', 'birthYear', v => v >= 1930 && v <= 2010, true);
   setPref('#insRetire', 'retireAge', v => v >= 40 && v <= 80, true);
   setPref('#insLiving', 'living', v => v >= 0, true);
+  box.querySelectorAll('#insStressTabs [data-st]').forEach(btn => btn.addEventListener('click', () => { insightPrefs.stressTab = +btn.dataset.st; saveInsight(); box.querySelectorAll('#insStressTabs [data-st]').forEach(x => x.setAttribute('aria-pressed', x === btn)); box.querySelectorAll('[data-stp]').forEach(x => { x.hidden = x.dataset.stp !== btn.dataset.st; }); }));
   $('#insYieldReset').addEventListener('click', () => { insightPrefs.yield = null; saveInsight(); renderInsight(); });
 }
+
+// 實際成績單：放在記帳追蹤頁「持股」下方，跟著上方選的持有人。
+// 只列上方四格沒有的數字；房貸利息只算在貸款人名下。
+function renderReportCard() {
+  const slot = document.getElementById('reportSlot');
+  if (!slot) return;
+  const view = typeof window.ledgerView === 'function' ? window.ledgerView() : { owner: 'all', name: '' };
+  const rep = typeof window.ledgerReport === 'function' ? window.ledgerReport(view.owner) : null;
+  let borrower = null; try { borrower = window.splitRoles?.get()?.me ?? null; } catch {}
+  const countInterest = rep?.loan && (view.owner === 'all' || view.owner === borrower);
+  const interestPaid = countInterest ? rep.loan.interestAll : 0;
+  const actualGain = rep ? rep.unrealized + rep.realized + rep.divNet - interestPaid : 0;
+  const row = cells => '<tr>' + cells.map(x => '<td>' + x + '</td>').join('') + '</tr>';
+  const gapCell = g => '<span class="' + (g >= 0 ? 'up' : 'down') + '">' + (g >= 0 ? '+' : '−') + money(Math.abs(g)) + '</span>';
+  const who = view.owner === 'all' ? '全部持有人合計' : view.name;
+  slot.innerHTML = `
+      <article class="card" style="margin:0"><div class="section-head"><div><h2>實際成績單</h2><p class="sub">${escapeHTML(who)}，依下方買賣、配息紀錄計算。</p></div></div>
+        ${rep && rep.hasTrades ? `<div class="table-wrap"><table class="ledger-table">
+          ${row(['投入成本', money(rep.cost)])}
+          ${row(['累計淨股息', money(rep.divNet) + '<small>' + rep.divCount + ' 筆・已扣補充保費 ' + money(rep.divPremium) + '</small>'])}
+          ${row(['已繳房貸利息', !rep.loan ? '<small>設定頁尚未填貸款，未扣利息</small>' : countInterest ? money(interestPaid) + '<small>已繳 ' + rep.loan.paid + '／' + rep.loan.n + ' 期</small>' : '<small>貸款不在這個人名下，不扣</small>'])}
+          ${row(['<strong>實際損益</strong>', '<strong>' + gapCell(actualGain) + '</strong><small>未實現 ' + gapCell(rep.unrealized) + (rep.realized ? '・已實現 ' + gapCell(rep.realized) : '') + (rep.firstTrade ? '・自 ' + rep.firstTrade + ' 起' : '') + '</small>'])}
+        </table></div><p class="sub">實際損益＝未實現＋已實現＋累計淨股息－已繳房貸利息；手續費與證交稅已含在成本裡。</p>`
+        : '<p class="sub">' + (view.owner === 'all' ? '' : escapeHTML(who) + ' ') + '還沒有買進紀錄。</p>'}
+      </article>`;
+}
+window.renderReportCard = renderReportCard;
