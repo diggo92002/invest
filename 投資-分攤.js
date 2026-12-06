@@ -1,6 +1,6 @@
 // 「分攤」分頁：貸款在一人名下、持股分給多人。
 // 資料串接：試算頁 window.lastCalc（投入金額、月付金、各檔配置比例、收盤價、未來 12 個月每股配息）、
-// 記帳頁（持有人名字、實際持股），所得稅用主程式的 dividendTax（試算頁的家庭所得）。
+// 記帳頁（持有人名字、實際持股），所得稅用主程式的 dividendTax（設定頁的家庭所得）。
 // 讀取主程式的 $, money, escapeHTML, holders, dividendTax, ledgerHoldings, allStocks, CashflowCore。
 // 載入順序：在 ledger.js 之前（ledger.js 啟動時可能直接切到這個分頁）。
 (() => {
@@ -100,16 +100,15 @@
     const others = people.map((p, i) => i === st.me ? '' :
       '<div class="field"><label>' + esc(p) + ' <span>萬元</span></label><input type="number" inputmode="decimal" min="0" step="1" data-custom="' + i + '" value="' + (st.custom[i] ?? '') + '" placeholder="' + (st.each || '同上') + '"></div>').join('');
     box().innerHTML = `
+      <p class="set-brief" data-brief></p>
       <div class="ledger-grid split-grid">
-        <article class="card split-set"><div class="section-head"><div><h2>設定</h2><p class="sub" id="splitSrc"></p></div></div>
+        <article class="card split-set"><div class="section-head"><div><h2>分法</h2><p class="sub" id="splitSrc"></p></div></div>
           <div class="split-toggles">
             <div class="mode-toggle" id="splitBasis" role="group" aria-label="計算基準" title="計畫＝依下面的分法和試算頁的配置；實際持股＝依記帳追蹤每人的股數"><button type="button" data-basis="plan">計畫</button><button type="button" data-basis="actual">實際持股</button></div>
           </div>
           <p class="sub" id="splitModeNote"></p>
           <div class="form-grid split-form">
             <div class="field key"><label>其他人各分 <span>萬元</span></label><input type="number" inputmode="decimal" min="0" step="1" id="splitEach" value="${st.each || ''}" placeholder="例：95"></div>
-            <div class="field"><label>貸款人</label><select id="splitMe">${people.map((p, i) => '<option value="' + i + '"' + (i === st.me ? ' selected' : '') + '>' + esc(p) + '</option>').join('')}</select></div>
-            <div class="field"><label>配偶</label><select id="splitSpouse"><option value="-1">無</option>${people.map((p, i) => i === st.me ? '' : '<option value="' + i + '"' + (i === st.spouse ? ' selected' : '') + '>' + esc(p) + '</option>').join('')}</select></div>
           </div>
           ${N > 1 ? '<details class="split-custom"><summary>個別調整（空白＝用「其他人各分」）</summary><div class="form-grid split-form">' + others + '</div></details>' : ''}
           <div class="split-bar" id="splitBar"></div>
@@ -142,6 +141,7 @@
     if (!R) { el.innerHTML = '<article class="card"><p class="sub">尚無資料，請先在試算頁輸入貸款。</p></article>'; shellFor = ''; return; }
     const sig = R.people.join('|') + '#' + st.me;
     if (sig !== shellFor || !$('#splitDiv')) { shell(R); shellFor = sig; }
+    if (typeof window.renderSettingsBrief === 'function') window.renderSettingsBrief();
     const { c, people, hasActual, actual, invest, loan, pay, amt, short, rows, totalGross, tax } = R;
     const meName = people[st.me], who = esc(meName);
 
@@ -203,7 +203,7 @@
     $('#splitGift').innerHTML = '<thead><tr><th>持有人</th><th>' + (actual ? '買股成本' : '分到') + '</th><th>算不算贈與</th></tr></thead><tbody>'
       + people.map((p, i) => i === st.me ? '' : '<tr><td>' + esc(p) + '</td><td>' + money(amt[i]) + '</td><td>' + (i === st.spouse ? '不算（夫妻之間免稅）' : '算') + '</td></tr>').join('')
       + '</tbody><tfoot><tr><td>要算的合計 <small class="' + (over ? 'split-warn' : 'split-ok') + '">' + (over ? '超過 244 萬' : '未超過 244 萬') + '</small></td><td>' + money(giftSum) + '</td><td></td></tr></tfoot>';
-    $('#splitGiftNote').textContent = (st.spouse < 0 ? '「配偶」選「無」，所以每個人都算進去；有配偶的話請在設定裡選。' : '')
+    $('#splitGiftNote').textContent = (st.spouse < 0 ? '「配偶」選「無」，所以每個人都算進去；有配偶的話請在設定頁選。' : '')
       + (over ? '合計超過 244 萬：可以分兩年給，或超過的部分由配偶用自己的 244 萬額度給。'
         : '合計沒超過，不用繳贈與稅。');
 
@@ -227,13 +227,17 @@
     if (t.id === 'splitEach') document.querySelectorAll('#page-split [data-custom]').forEach(x => { x.placeholder = st.each || '同上'; });
     save(); render();
   });
-  document.addEventListener('change', e => {
-    const t = e.target; if (!t.closest || !t.closest('#page-split')) return;
-    if (t.id === 'splitMe') { st.me = +t.value; delete st.custom[st.me]; if (st.spouse === st.me) st.spouse = -1; shellFor = ''; }
-    else if (t.id === 'splitSpouse') st.spouse = +t.value;
-    else return;
-    save(); render();
-  });
+  // 貸款人、配偶在設定頁選（ledger.js），透過這組函式讀寫 cashflow-split-v2。
+  window.splitRoles = {
+    get: () => { normalize(peopleList().length); return { me: st.me, spouse: st.spouse }; },
+    set: (me, spouse) => {
+      const N = peopleList().length;
+      if (Number.isInteger(me) && me >= 0 && me < N && me !== st.me) { st.me = me; delete st.custom[st.me]; }
+      st.spouse = Number.isInteger(spouse) ? spouse : -1;
+      normalize(N); shellFor = ''; save();
+      if (!$('#page-split').hidden) render();
+    }
+  };
   document.addEventListener('click', e => {
     const b = e.target.closest && e.target.closest('#page-split [data-basis], #page-split [data-cons]'); if (!b) return;
     if (b.dataset.cons != null) { if (window.setConservative) window.setConservative(b.dataset.cons === '1'); return; } // calc() 會重畫分攤分頁

@@ -1,10 +1,12 @@
-// 記帳追蹤分頁 + 分頁切換。
+// 記帳追蹤分頁 + 設定分頁 + 分頁切換。
+// 設定頁：家庭與報稅（欄位寫在 index.html）、持有人名單、貸款人／配偶（存在 cashflow-split-v2，經 window.splitRoles）、
+// 交易預設值、貸款實際條件。資料仍存在原本的 key，備份與舊資料不受影響。
 // Loaded after the main inline script, so it shares its top-level bindings:
 // $, money, escapeHTML, codePattern, closingPrices, marketRecords, allStocks, visibleStocks, renderFlow.
 (() => {
   // ---------- 分頁切換（可固定開啟頁） ----------
   const pageKey = 'cashflow-page-v1';
-  const pages = ['calc', 'ledger', 'insight', 'split'];
+  const pages = ['calc', 'ledger', 'insight', 'split', 'settings'];
   let pinned = 'calc', current = 'calc';
   try { const v = localStorage.getItem(pageKey); if (pages.includes(v)) pinned = v; } catch {}
 
@@ -19,7 +21,17 @@
     if (page === 'calc' && typeof calc === 'function') calc(); // 記帳的持股變了，卡片的補充保費判斷要跟著更新
     if (page === 'insight' && typeof renderInsight === 'function') renderInsight();
     if (page === 'split' && typeof window.renderSplit === 'function') window.renderSplit();
+    if (page === 'settings') renderSettings();
+    renderBrief();
   }
+  // 各頁「修改設定」等按鈕：data-goto＝要切到的分頁。
+  document.addEventListener('click', event => {
+    const b = event.target.closest && event.target.closest('[data-goto]');
+    if (!b || !pages.includes(b.dataset.goto)) return;
+    showPage(b.dataset.goto);
+    const target = b.dataset.scroll && document.querySelector(b.dataset.scroll);
+    if (target) target.scrollIntoView({ block: 'start' }); else window.scrollTo({ top: 0 });
+  });
   document.querySelector('.tabs').addEventListener('click', event => {
     const tab = event.target.closest('[data-page]');
     if (tab) return showPage(tab.dataset.page);
@@ -129,25 +141,10 @@
   const el = $('#page-ledger');
   el.innerHTML = `
     <p class="backup-remind" id="backupRemind" hidden></p>
-    <div class="people-bar"><span>持有人</span><div class="owner-chips" id="ownerChips" role="group" aria-label="篩選持有人"></div><button type="button" class="link-btn" id="editPeople">修改名字／人數</button></div>
-    <form class="people-edit" id="peopleEdit" hidden></form>
+    <p class="set-brief" data-brief></p>
+    <div class="people-bar"><span>持有人</span><div class="owner-chips" id="ownerChips" role="group" aria-label="篩選持有人"></div></div>
     <section class="summary" id="ledgerSummary"></section>
     <div class="ledger-grid">
-      <article class="card"><details class="loan-fold" id="loanFold"><summary><h2>貸款實際條件</h2><span class="sub" id="loanBrief"></span><span class="fold-hint">展開</span></summary>
-        <p class="sub">撥款後依銀行資料填寫；利率調整時在下方新增一筆。</p>
-        <div class="form-grid ledger-form" id="loanForm">
-          <div class="field"><label>撥款日</label><input type="date" name="date"></div>
-          <div class="field"><label>撥款金額 <span>萬元</span></label><input type="number" inputmode="decimal" min="0" step="0.0001" name="amount"></div>
-          <div class="field"><label>初始年利率 <span>%</span></label><input type="number" inputmode="decimal" min="0" step="0.001" name="rate"></div>
-          <div class="field"><label>年限 <span>年</span></label><input type="number" inputmode="decimal" min="1" step="1" name="years"></div>
-          <div class="field"><label>每月扣款日 <span>日</span></label><input type="number" inputmode="numeric" min="1" max="31" step="1" name="payDay" placeholder="同撥款日"></div>
-          <div class="field"><label>寬限期 <span>月</span></label><input type="number" inputmode="numeric" min="0" step="1" name="grace" placeholder="0"></div>
-        </div>
-        <button type="button" class="allocation-preset" id="loanToCalc">帶入試算頁</button>
-        <h3 class="ledger-h3">利率變動</h3>
-        <form class="ledger-add" id="rateAdd"><input type="date" name="date" required aria-label="生效日"><input type="number" inputmode="decimal" min="0" step="0.001" name="rate" required placeholder="新利率 %" aria-label="新利率"><button class="allocation-preset" type="submit">＋ 新增</button></form>
-        <div class="ledger-list" id="rateList"></div>
-      </details></article>
       <article class="card"><div class="section-head"><div><h2>持股</h2><p class="sub" id="posNote">由下方買賣紀錄自動加總，市值用最新收盤價。</p></div></div>
         <div class="table-wrap"><table class="ledger-table" id="posTable"></table></div>
       </article>
@@ -171,7 +168,7 @@
         <p class="sub ledger-msg" id="tradeMsg" role="status" aria-live="polite"></p>
         <div class="ledger-list" id="tradeList"></div>
       </article>
-      <article class="card"><div class="section-head"><div><h2>配息入帳</h2><p class="sub">有買進紀錄的 ETF，發放日一到會依除息前持股自動新增（標「自動」）；金額不對時按「編輯」修改，不要的按 × 刪除。補充保費留空時，單筆滿 2 萬以 2.11% 估算；匯費留空扣預設匯費。按「再投入」可把這次配息帶到試算頁的股利再投入試算。</p></div></div>
+      <article class="card"><div class="section-head"><div><h2>配息入帳</h2><p class="sub">有買進紀錄的 ETF，發放日一到會依除息前持股自動新增（標「自動」）；金額不對時按「編輯」修改，不要的按 × 刪除。補充保費留空時，單筆滿 2 萬以 2.11% 估算；匯費留空扣設定頁的預設匯費。按「再投入」可把這次配息帶到試算頁的股利再投入試算。</p></div></div>
         <form class="ledger-add div-add" id="divAdd">
           <input type="date" name="date" required aria-label="入帳日">
           <select name="owner" class="owner-pick" aria-label="持有人"></select>
@@ -182,7 +179,7 @@
           <input type="number" inputmode="numeric" min="0" step="1" name="fee" placeholder="匯費" aria-label="匯費">
           <button class="allocation-preset" type="submit">＋ 新增</button>
         </form>
-        <div class="div-tools"><label class="auto-switch"><input type="checkbox" id="autoDivToggle"> 自動新增配息</label><label class="auto-switch" title="之後新增的配息（自動與留空的手動紀錄）扣這個金額；已存在的紀錄不變">預設匯費 <input type="number" inputmode="numeric" min="0" step="1" id="wireFeeInput" style="width:56px"> 元</label><button type="button" class="link-btn" id="restoreAuto" hidden></button></div>
+        <div class="div-tools"><label class="auto-switch"><input type="checkbox" id="autoDivToggle"> 自動新增配息</label><button type="button" class="link-btn" id="restoreAuto" hidden></button></div>
         <p class="sub ledger-msg" id="divMsg" role="status" aria-live="polite"></p>
         <div class="ledger-list" id="divList"></div>
       </article>
@@ -210,18 +207,59 @@
       </article>
     </div>`;
 
-  // 填好後通常不再看：已填寫就預設收合，摘要列只顯示一行重點。
-  $('#loanFold').open = !loanStatus();
+  const setEl = $('#settingsMore');
+  setEl.innerHTML = `
+    <article class="card"><div class="section-head"><div><h2>持有人</h2><p class="sub">股票平均分給名單上的人持有，人數就是名單的人數。補充保費以每人每筆是否滿 2 萬判斷；記帳的買賣、配息也記在各人名下。</p></div></div>
+      <form class="people-edit" id="peopleEdit"></form>
+      <p class="sub ledger-msg settings-msg" id="peopleMsg" role="status" aria-live="polite"></p>
+      <div class="form-grid settings-form settings-roles" id="setRoles">
+        <div class="field"><label for="setMe">貸款人 <span>股利付房貸</span></label><select id="setMe"></select></div>
+        <div class="field"><label for="setSpouse">配偶 <span>贈與稅不算</span></label><select id="setSpouse"></select></div>
+      </div>
+    </article>
+    <article class="card"><div class="section-head"><div><h2>交易預設值</h2><p class="sub">記帳新增買賣、配息時預先帶入，單筆仍可另外改。</p></div></div>
+      <div class="form-grid settings-form">
+        <div class="field"><label for="setFeeMode">手續費折數 <span>最低 20 元</span></label><select id="setFeeMode">${options(feeModes.filter(([v]) => v !== 'custom'))}</select></div>
+        <div class="field"><label for="wireFeeInput">配息匯費 <span>元／筆</span></label><input type="number" inputmode="numeric" min="0" step="1" id="wireFeeInput"></div>
+      </div>
+      <p class="sub ledger-msg settings-msg" id="feeMsg" role="status" aria-live="polite"></p>
+    </article>
+    <article class="card"><div class="section-head"><div><h2>貸款實際條件</h2><p class="sub" id="loanBrief"></p></div></div>
+      <p class="sub">撥款後依銀行資料填寫；利率調整時在下方新增一筆。試算頁切到「實際」時用這裡的條件。</p>
+      <div class="form-grid ledger-form" id="loanForm">
+        <div class="field"><label>撥款日</label><input type="date" name="date"></div>
+        <div class="field"><label>撥款金額 <span>萬元</span></label><input type="number" inputmode="decimal" min="0" step="0.0001" name="amount"></div>
+        <div class="field"><label>初始年利率 <span>%</span></label><input type="number" inputmode="decimal" min="0" step="0.001" name="rate"></div>
+        <div class="field"><label>年限 <span>年</span></label><input type="number" inputmode="decimal" min="1" step="1" name="years"></div>
+        <div class="field"><label>每月扣款日 <span>日</span></label><input type="number" inputmode="numeric" min="1" max="31" step="1" name="payDay" placeholder="同撥款日"></div>
+        <div class="field"><label>寬限期 <span>月</span></label><input type="number" inputmode="numeric" min="0" step="1" name="grace" placeholder="0"></div>
+      </div>
+      <button type="button" class="allocation-preset" id="loanToCalc" title="把實際條件複製到試算頁的試算欄位，之後可以自行修改">帶入試算頁</button>
+      <h3 class="ledger-h3">利率變動</h3>
+      <form class="ledger-add" id="rateAdd"><input type="date" name="date" required aria-label="生效日"><input type="number" inputmode="decimal" min="0" step="0.001" name="rate" required placeholder="新利率 %" aria-label="新利率"><button class="allocation-preset" type="submit">＋ 新增</button></form>
+      <div class="ledger-list" id="rateList"></div>
+    </article>`;
+
   const loanForm = $('#loanForm');
   Object.entries(data.loan).forEach(([k, v]) => { const input = loanForm.querySelector('[name="' + k + '"]'); if (input) input.value = v ?? ''; });
   loanForm.addEventListener('input', event => { const t = event.target; if (t.name) { data.loan[t.name] = t.value; save(); renderLedger(); if (t.name === 'date') renderFlow(); } });
+  // 帶入試算頁：把實際條件複製到試算欄位（切回「試算」模式，之後可以自行修改）。
   $('#loanToCalc').addEventListener('click', () => {
-    const L = data.loan, s = loanStatus();
-    if (!s) return alert('請先填寫撥款日、撥款金額與年限。');
-    $('#principal').value = num(L.amount); $('#rate').value = s.rate; $('#years').value = num(L.years);
-    ['principal', 'rate', 'years'].forEach(id => $('#' + id).dispatchEvent(new Event('input', { bubbles: true })));
+    const A = window.getActualLoan();
+    if (!A) return alert('請先填寫撥款日、撥款金額與年限。');
+    if (typeof window.setLoanMode === 'function') window.setLoanMode('trial');
+    $('#principal').value = A.amount; $('#rate').value = A.rate; $('#years').value = A.years; $('#grace').value = A.graceYears;
+    ['principal', 'rate', 'years', 'grace'].forEach(id => $('#' + id).dispatchEvent(new Event('input', { bubbles: true })));
+    $('#graceField').hidden = !(A.graceYears > 0); $('#graceToggle').textContent = A.graceYears > 0 ? '隱藏寬限期' : '＋ 寬限期';
     showPage('calc');
   });
+  // 試算頁「實際」模式讀這裡：本金（萬）、目前利率、年限、寬限期（年）。沒填完回傳 null。
+  const loanBriefText = s => num(data.loan.amount) + ' 萬・' + s.rate + '%・' + num(data.loan.years) + ' 年・' + data.loan.date.replace(/-/g, '/') + ' 撥款';
+  window.getActualLoan = () => {
+    const s = loanStatus(); if (!s) return null;
+    const g = Math.max(0, Math.round(num(data.loan.grace)));
+    return { amount: num(data.loan.amount), rate: s.rate, years: num(data.loan.years), graceYears: g ? +(g / 12).toFixed(4) : 0, brief: loanBriefText(s) };
+  };
 
   const formValues = form => Object.fromEntries(new FormData(form).entries());
   $('#rateAdd').addEventListener('submit', event => {
@@ -245,7 +283,6 @@
   }
   $('#tradeAdd').addEventListener('input', syncTradeForm);
   $('#tradeAdd').addEventListener('change', event => {
-    if (event.target.name === 'feeMode') { data.prefs = { ...(data.prefs || {}), feeMode: event.target.value }; save(); }
     syncTradeForm();
   });
   $('#divAdd').addEventListener('change', () => { const f = $('#divAdd'); f.codeOther.hidden = f.code.value !== 'other'; });
@@ -276,7 +313,7 @@
     const b = event.target.closest('[data-owner]'); if (!b) return;
     viewOwner = b.dataset.owner === 'all' ? 'all' : +b.dataset.owner; renderLedger();
   });
-  // 修改名字／人數：每人一格分開填；已有紀錄的人不能刪（紀錄是用第幾人記的）。
+  // 持有人名單（設定頁）：每人一格分開填；已有紀錄的人不能刪（紀錄是用第幾人記的）。
   const usedOwners = () => Math.max(-1, ...data.trades.map(ownerOf), ...data.dividends.map(ownerOf)) + 1;
   function drawPeopleEdit(names) {
     const used = usedOwners();
@@ -284,29 +321,59 @@
       '<label class="people-row"><span>第 ' + (i + 1) + ' 人</span><input name="p" maxlength="20" value="' + escapeHTML(n) + '" placeholder="名字">'
       + (names.length > 1 && i >= used && i === names.length - 1 ? '<button type="button" class="link-btn" data-del>刪除</button>' : '') + '</label>').join('') + '</div>'
       + '<div class="people-actions">' + (names.length < 10 ? '<button type="button" class="link-btn" data-add>＋ 新增一人</button>' : '')
-      + '<button type="submit" class="pill-btn">儲存</button><button type="button" class="link-btn" data-cancel>取消</button></div>'
+      + '<button type="submit" class="pill-btn">儲存</button><button type="button" class="link-btn" data-cancel>還原</button></div>'
       + (used > 1 ? '<p class="sub">前 ' + used + ' 人已有買賣或配息紀錄，不能刪除，只能改名字。</p>' : '');
   }
   const editNames = () => [...$('#peopleEdit').querySelectorAll('input[name="p"]')].map(x => x.value);
-  $('#editPeople').addEventListener('click', () => {
-    const box = $('#peopleEdit');
-    if (!box.hidden) { box.hidden = true; return; }
-    drawPeopleEdit(people()); box.hidden = false; box.querySelector('input')?.focus();
-  });
   $('#peopleEdit').addEventListener('click', event => {
     if (event.target.closest('[data-add]')) { const n = editNames(); drawPeopleEdit([...n, '']); $('#peopleEdit').querySelectorAll('input[name="p"]')[n.length].focus(); }
     else if (event.target.closest('[data-del]')) drawPeopleEdit(editNames().slice(0, -1));
-    else if (event.target.closest('[data-cancel]')) $('#peopleEdit').hidden = true;
+    else if (event.target.closest('[data-cancel]')) { drawPeopleEdit(people()); msg('#peopleMsg', ''); }
   });
   $('#peopleEdit').addEventListener('submit', event => {
     event.preventDefault();
     const names = editNames().map((x, i) => x.trim() || '持有人 ' + (i + 1)).slice(0, 10);
     if (names.length < usedOwners()) return;
     data.prefs = { ...(data.prefs || {}), people: names }; save();
+    // 試算頁的人數跟著名單；舊的 cashflow-holders-v1 一起更新，保持一致。
+    holders = names.length; try { localStorage.setItem('cashflow-holders-v1', String(holders)); } catch {}
     if (viewOwner !== 'all' && viewOwner >= names.length) viewOwner = 'all';
-    $('#peopleEdit').hidden = true;
-    renderLedger();
+    drawPeopleEdit(names); renderRoles();
+    msg('#peopleMsg', '已儲存，持有人 ' + names.length + ' 位。');
+    renderLedger(); if (typeof calc === 'function') calc(); renderBrief();
   });
+  // 貸款人、配偶：存在分攤頁的設定（cashflow-split-v2）。
+  function renderRoles() {
+    const names = people(), r = window.splitRoles ? window.splitRoles.get() : { me: 0, spouse: -1 };
+    $('#setMe').innerHTML = names.map((n, i) => '<option value="' + i + '"' + (i === r.me ? ' selected' : '') + '>' + escapeHTML(n) + '</option>').join('');
+    $('#setSpouse').innerHTML = '<option value="-1">無</option>' + names.map((n, i) => i === r.me ? '' : '<option value="' + i + '"' + (i === r.spouse ? ' selected' : '') + '>' + escapeHTML(n) + '</option>').join('');
+    $('#setRoles').style.display = names.length < 2 ? 'none' : '';
+  }
+  ['#setMe', '#setSpouse'].forEach(sel => $(sel).addEventListener('change', () => {
+    if (!window.splitRoles) return;
+    window.splitRoles.set(+$('#setMe').value, +$('#setSpouse').value);
+    renderRoles(); renderBrief(); if (typeof calc === 'function') calc();
+  }));
+  // 交易預設值：手續費折數（記帳新增買賣時預先選好）。
+  $('#setFeeMode').value = feeModes.some(([v]) => v !== 'custom' && v === data.prefs?.feeMode) ? data.prefs.feeMode : '1';
+  $('#setFeeMode').addEventListener('change', event => {
+    data.prefs = { ...(data.prefs || {}), feeMode: event.target.value }; save();
+    $('#tradeAdd').feeMode.value = event.target.value; syncTradeForm();
+    msg('#feeMsg', '手續費預設改為「' + event.target.selectedOptions[0].textContent + '」，之後新增買賣時預先帶入。');
+  });
+  function renderSettings() { drawPeopleEdit(people()); renderRoles(); msg('#peopleMsg', ''); }
+  // 各頁上方的一行設定摘要；還沒設定過持有人名單時改成提醒。
+  function renderBrief() {
+    const named = Array.isArray(data.prefs?.people) && data.prefs.people.length > 0, names = people();
+    const r = window.splitRoles ? window.splitRoles.get() : { me: 0 }, eld = Math.max(0, Math.round(num($('#elders').value)));
+    const html = named
+      ? '<span>報稅 ' + escapeHTML($('#family').value) + ' 人' + (eld ? '（70 歲以上 ' + eld + '）' : '') + '・持有人 ' + names.length + ' 位：' + names.map(n => escapeHTML(n)).join('、')
+        + (names.length > 1 ? '・貸款人 ' + escapeHTML(names[r.me] || names[0]) : '') + '</span><button type="button" class="link-btn" data-goto="settings">修改設定</button>'
+      : '<span>尚未設定家庭與持有人，請先到設定頁填寫，人數、補充保費與所得稅才會正確。</span><button type="button" class="link-btn" data-goto="settings">前往設定</button>';
+    document.querySelectorAll('[data-brief]').forEach(p => { p.innerHTML = html; p.classList.toggle('need', !named); });
+  }
+  window.renderSettingsBrief = renderBrief;
+  ['#family', '#elders'].forEach(sel => $(sel).addEventListener('input', renderBrief));
   $('#tradeAdd').addEventListener('submit', event => {
     event.preventDefault(); const v = formValues(event.target), code = pickedCode(v);
     const shares = Math.floor(num(v.lots)) * 1000 + Math.min(999, Math.floor(num(v.odd))), price = num(v.price);
@@ -346,7 +413,7 @@
   $('#wireFeeInput').addEventListener('change', event => {
     const v = Math.round(num(event.target.value)); if (v < 0) return;
     data.prefs = { ...(data.prefs || {}), wireFee: v }; save();
-    msg('#divMsg', '預設匯費改為 ' + v + ' 元，之後新增的配息會套用；已存在的紀錄要改請按「編輯」。'); renderLedger();
+    msg('#feeMsg', '預設匯費改為 ' + v + ' 元，之後新增的配息會套用；已存在的紀錄要改請到記帳頁按「編輯」。'); renderLedger();
   });
   $('#taxYears').addEventListener('click', event => { const b = event.target.closest('[data-taxyear]'); if (b) { taxYear = b.dataset.taxyear; renderLedger(); } });
   $('#autoDivToggle').checked = data.prefs?.autoDiv !== false;
@@ -359,7 +426,7 @@
     if (!confirm('恢復後，之前刪除的自動配息會重新依持股新增，確定嗎？')) return;
     data.dismissed = []; save(); renderLedger();
   });
-  el.addEventListener('click', event => {
+  const onRowClick = event => {
     const edit = event.target.closest('[data-edit]');
     if (edit) { editingDiv = edit.dataset.edit; renderLedger(); el.querySelector('.div-edit input')?.focus(); return; }
     if (event.target.closest('[data-cancel]')) { editingDiv = editingTrade = editingRate = null; renderLedger(); return; }
@@ -415,7 +482,9 @@
     if (!confirm('確定刪除這筆紀錄？')) return;
     if (gone?.auto) data.dismissed = [...(data.dismissed || []), dismissKey(gone)];
     data[list] = data[list].filter(x => x.id !== id); save(); renderLedger();
-  });
+  };
+  el.addEventListener('click', onRowClick);
+  setEl.addEventListener('click', onRowClick);
 
   // 備份：匯出／匯入所有 cashflow- 開頭的資料。
   function backupJSON() {
@@ -527,17 +596,19 @@
       firstTrade: [...data.trades].sort(byDate)[0]?.date || ''
     };
   };
+  let lastLoanSig = '';
   function renderLedger() {
     autoDividends();
     fillCodePicks();
     const s = loanStatus(), pos = positions(), year = today().slice(0, 4);
     const value = pos.reduce((a, p) => a + p.value, 0), unreal = pos.reduce((a, p) => a + p.unrealized, 0);
-    $('#loanBrief').textContent = s
-      ? num(data.loan.amount) + ' 萬・' + s.rate + '%・' + num(data.loan.years) + ' 年・' + data.loan.date.replace(/-/g, '/') + ' 撥款' + (data.rates.length ? '・利率變動 ' + data.rates.length + ' 筆' : '')
-      : '尚未填寫';
+    $('#loanBrief').textContent = s ? loanBriefText(s) + (data.rates.length ? '・利率變動 ' + data.rates.length + ' 筆' : '') : '尚未填寫';
+    // 貸款實際條件或利率變動改了：試算頁在「實際」模式時跟著重算。
+    const loanSig = JSON.stringify([data.loan, data.rates]);
+    if (loanSig !== lastLoanSig) { lastLoanSig = loanSig; if (typeof window.applyLoanMode === 'function') window.applyLoanMode(); }
     const divYear = data.dividends.filter(x => mine(x) && x.date?.startsWith(year)), divNet = divYear.reduce((a, x) => a + netOf(x), 0);
     $('#ledgerSummary').innerHTML =
-      '<div class="metric good"><div class="label">剩餘本金</div><div class="value">' + (s ? money(s.balance) : '—') + '</div><div class="delta">' + (s ? '已繳 ' + s.paid + '／' + s.n + ' 期・利率 ' + s.rate + '%' : '尚未填寫貸款') + '</div></div>'
+      '<div class="metric good"><div class="label">剩餘本金</div><div class="value">' + (s ? money(s.balance) : '—') + '</div><div class="delta">' + (s ? '已繳 ' + s.paid + '／' + s.n + ' 期・利率 ' + s.rate + '%' : '尚未填寫貸款（在設定頁填寫）') + '</div></div>'
       + '<div class="metric"><div class="label">下期月付</div><div class="value">' + (s?.next ? money(s.next.pay) : '—') + '</div><div class="delta">' + (s?.next ? s.next.date + ' 扣款' : s ? '已繳清' : '—') + '</div></div>'
       + '<div class="metric"><div class="label">持股市值' + (viewOwner === 'all' ? '' : '・' + escapeHTML(ownerName(viewOwner))) + '</div><div class="value">' + money(value) + '</div><div class="delta">未實現 ' + signed(unreal) + '</div></div>'
       + '<div class="metric"><div class="label">' + year + ' 年配息（扣補充保費）</div><div class="value">' + money(divNet) + '</div><div class="delta">' + divYear.length + ' 筆・利息 ' + (s ? money(s.interestByYear[year] || 0) : '—') + '</div></div>';
@@ -597,6 +668,7 @@
   window.renderLedger = renderLedger;
   ['#tradeAdd', '#divAdd'].forEach(sel => { $(sel).date.value = today(); });
   if (feeModes.some(([v]) => v === data.prefs?.feeMode)) $('#tradeAdd').feeMode.value = data.prefs.feeMode;
+  renderLedger(); // 也會套用試算頁的試算／實際模式
   // 網址帶 #split 等分頁名稱時直接開那一頁（舊的分攤頁會轉到 index.html#split）。
   const fromHash = location.hash.slice(1);
   showPage(pages.includes(fromHash) ? fromHash : pinned);
