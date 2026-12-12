@@ -76,26 +76,36 @@
 
   // ---------- 計算 ----------
   // 本息平均攤還，逐期計算；利率變動時以剩餘本金、剩餘期數重算月付金。寬限期內只繳利息。
-  function loanStatus() {
+  // 每一期的扣款日、月付金、利息（每月對帳、行事曆也用）。
+  function loanSchedule() {
     const L = data.loan, amount = num(L.amount) * 10000, n = Math.round(num(L.years) * 12);
     if (!amount || !n || !/^\d{4}-\d{2}-\d{2}$/.test(L.date)) return null;
     const [y, m, d] = L.date.split('-').map(Number);
     const payDay = Math.min(31, Math.max(1, Math.round(num(L.payDay)) || d)), grace = Math.max(0, Math.round(num(L.grace)));
     const changes = data.rates.filter(r => r.date && Number.isFinite(+r.rate)).sort(byDate);
     const rateAt = date => { let r = num(L.rate); changes.forEach(c => { if (c.date <= date) r = +c.rate; }); return r; };
-    const now = today();
-    let balance = amount, paid = 0, interestAll = 0, next = null;
-    const interestByYear = {};
+    const rows = []; let balance = amount;
     for (let k = 1; k <= n; k++) {
       const last = new Date(Date.UTC(y, m - 1 + k + 1, 0)).getUTCDate();
       const date = new Date(Date.UTC(y, m - 1 + k, Math.min(payDay, last))).toISOString().slice(0, 10);
       const rate = rateAt(date), r = rate / 100 / 12, interest = balance * r, left = n - k + 1;
       const pay = k <= grace ? interest : r ? balance * r / (1 - Math.pow(1 + r, -left)) : balance / left;
-      if (date > now) { next = { date, pay, rate, k }; break; }
-      balance -= pay - interest; paid = k; interestAll += interest;
-      interestByYear[date.slice(0, 4)] = (interestByYear[date.slice(0, 4)] || 0) + interest;
+      rows.push({ k, date, pay, interest, rate });
+      balance -= pay - interest;
     }
-    return { amount, n, paid, balance: Math.max(0, balance), interestAll, interestByYear, next, rate: rateAt(now) };
+    return { amount, n, rows, rateAt };
+  }
+  function loanStatus() {
+    const S = loanSchedule(); if (!S) return null;
+    const now = today();
+    let balance = S.amount, paid = 0, interestAll = 0, next = null;
+    const interestByYear = {};
+    for (const row of S.rows) {
+      if (row.date > now) { next = { date: row.date, pay: row.pay, rate: row.rate, k: row.k }; break; }
+      balance -= row.pay - row.interest; paid = row.k; interestAll += row.interest;
+      interestByYear[row.date.slice(0, 4)] = (interestByYear[row.date.slice(0, 4)] || 0) + row.interest;
+    }
+    return { amount: S.amount, n: S.n, paid, balance: Math.max(0, balance), interestAll, interestByYear, next, rate: S.rateAt(now) };
   }
 
   // 平均成本法：買進累加成本；賣出依平均成本扣除並計算已實現損益。
@@ -185,6 +195,17 @@
         <div class="div-tools"><label class="auto-switch"><input type="checkbox" id="autoDivToggle"> 自動新增配息</label><button type="button" class="link-btn" id="restoreAuto" hidden></button></div>
         <p class="sub ledger-msg" id="divMsg" role="status" aria-live="polite"></p>
         <div class="ledger-list" id="divList"></div>
+      </article>
+      <article class="card" id="monthCard"><div class="section-head"><div><h2>每月對帳</h2><p class="sub" id="monthSub"></p></div></div>
+        <div class="owner-chips" id="monthYears" role="group" aria-label="年度"></div>
+        <div class="mbars" id="monthBars"></div>
+        <div class="legend"><span><i class="mk act"></i>實際入帳</span><span><i class="mk exp"></i>預計</span><span><i class="mk pay"></i>房貸月付</span></div>
+        <div class="table-wrap"><table class="ledger-table" id="monthTable"></table></div>
+        <p class="sub" id="monthNote"></p>
+        <h3 class="ledger-h3">加到手機行事曆</h3>
+        <p class="sub">把未來 12 個月的除息日、發放日、房貸扣款日存成行事曆檔，手機會在前一天提醒。iPhone：下載後點檔案 →「加入全部」。Android：用電腦版 Google 日曆的「設定 → 匯入」。</p>
+        <div class="toolbar"><button type="button" class="allocation-preset" id="exportICS">下載行事曆檔</button></div>
+        <p class="sub ledger-msg" id="icsMsg" role="status" aria-live="polite"></p>
       </article>
       <div id="reinvestSlot" hidden></div>
       <article class="card"><div class="section-head"><div><h2>年度報稅彙總</h2><p class="sub">依配息入帳紀錄（入帳日）加總，5 月報稅時對照。實際股利所得、利息所得等分類以扣繳憑單或國稅局所得資料為準。</p></div></div>
@@ -605,6 +626,92 @@
     };
   };
   window.ledgerView = () => ({ owner: viewOwner, name: viewOwner === 'all' ? '' : ownerName(viewOwner) });
+  // ---------- 每月對帳與行事曆 ----------
+  // 要算預計配息的標的與每人股數：有買進紀錄時依實際持股，沒有時依試算頁的配置（每人平分）。回傳 [{code, stock, price, per:[[持有人, 股數]]}]
+  function holdingsPlan() {
+    const c = window.lastCalc, hasTrades = data.trades.length > 0, P = Math.max(1, holders);
+    const codes = hasTrades ? [...new Set(data.trades.map(t => t.code))] : (c?.stocks || []).filter(x => x.weight > 0).map(x => x.code);
+    const pos = hasTrades ? positions('all') : [];
+    return codes.map(code => {
+      const stock = allStocks().find(x => x.code === code), price = priceOf(code);
+      if (!stock || !price) return null;
+      let per;
+      if (hasTrades) per = Object.entries(pos.find(x => x.code === code)?.byOwner || {}).filter(([, n]) => n > 0).map(([o, n]) => [+o, n]);
+      else { const w = c.stocks.find(x => x.code === code)?.weight || 0, sh = CashflowCore.buyShares(c.invest * w / P, price); per = Array.from({ length: P }, (_, o) => [o, sh]); }
+      return per.length ? { code, stock, price, per } : null;
+    }).filter(Boolean);
+  }
+  // 試算頁的未來 12 個月每單位配息（跟著殖利率依據），不能算時回傳空陣列。
+  const unitPayouts = h => { try { return typeof upcomingPayouts === 'function' ? upcomingPayouts(h.stock, 1, h.price).filter(x => x.gross > 0) : []; } catch { return []; } };
+  let monthYear = today().slice(0, 4);
+  function renderMonth() {
+    const owner = viewOwner, now = today(), thisYear = now.slice(0, 4);
+    const years = [...new Set([thisYear, ...data.dividends.map(x => x.date?.slice(0, 4)).filter(y => /^\d{4}$/.test(y || ''))])].sort();
+    if (!years.includes(monthYear)) monthYear = thisYear;
+    $('#monthYears').innerHTML = years.length > 1 ? years.map(y => '<button type="button" data-monthyear="' + y + '" aria-pressed="' + (y === monthYear) + '">' + y + ' 年</button>').join('') : '';
+    const act = Array(12).fill(0), exp = Array(12).fill(0), pay = Array(12).fill(0);
+    data.dividends.filter(x => mine(x) && x.date?.startsWith(monthYear)).forEach(x => { act[+x.date.slice(5, 7) - 1] += netOf(x); });
+    holdingsPlan().forEach(h => {
+      const per = owner === 'all' ? h.per : h.per.filter(([o]) => o === owner);
+      unitPayouts(h).forEach(x => { const m = x.date ? +x.date.slice(5, 7) : x.month; per.forEach(([, n]) => { const g = n * x.gross; exp[m - 1] += g - CashflowCore.premiumOf(g, 1); }); });
+    });
+    let borrower = null; try { borrower = window.splitRoles?.get()?.me ?? null; } catch {}
+    const countLoan = owner === 'all' || owner === borrower, S = loanSchedule();
+    if (S && countLoan) S.rows.filter(r => r.date.startsWith(monthYear)).forEach(r => { pay[+r.date.slice(5, 7) - 1] += r.pay; });
+    const future = m => monthYear > thisYear || (monthYear === thisYear && m > +now.slice(5, 7));
+    const top = Math.max(1, ...act, ...exp, ...pay), h = v => Math.min(100, v / top * 100);
+    $('#monthBars').innerHTML = act.map((a, i) => '<div class="mcol" title="' + (i + 1) + ' 月　實際 ' + (future(i + 1) ? '—' : money(a)) + '／預計 ' + money(exp[i]) + (pay[i] ? '／房貸 ' + money(pay[i]) : '') + '"><div class="mtrack">'
+      + '<span class="mb act" style="height:' + (future(i + 1) ? 0 : h(a)) + '%"></span><span class="mb exp" style="height:' + h(exp[i]) + '%"></span>'
+      + (pay[i] ? '<i class="mpay" style="bottom:' + h(pay[i]) + '%"></i>' : '') + '</div><small>' + (i + 1) + '</small></div>').join('');
+    const cell = (v, f) => (f ? '<span class="sub">—</span>' : money(v));
+    const gap = (a, p, f) => (f || !p ? '<span class="sub">—</span>' : '<span class="' + (a >= p ? 'up' : 'down') + '">' + signed(a - p) + '</span>');
+    const sum = a => a.reduce((x, y) => x + y, 0), pastAct = act.filter((_, i) => !future(i + 1)), pastPay = pay.filter((_, i) => !future(i + 1));
+    $('#monthTable').innerHTML = '<tr><th>月份</th><th>實際入帳</th><th>預計</th><th>房貸</th><th>實際－房貸</th></tr>'
+      + act.map((a, i) => '<tr><td>' + (i + 1) + ' 月</td><td>' + cell(a, future(i + 1)) + '</td><td>' + money(exp[i]) + '</td><td>' + (pay[i] ? money(pay[i]) : '<span class="sub">—</span>') + '</td><td>' + gap(a, pay[i], future(i + 1)) + '</td></tr>').join('')
+      + '<tr class="total"><td><strong>合計</strong></td><td><strong>' + money(sum(pastAct)) + '</strong></td><td><strong>' + money(sum(exp)) + '</strong></td><td><strong>' + money(sum(pay)) + '</strong></td><td>' + (sum(pastPay) ? gap(sum(pastAct), sum(pastPay), false) : '<span class="sub">—</span>') + '</td></tr>';
+    $('#monthSub').textContent = (owner === 'all' ? '全部持有人合計' : ownerName(owner)) + '・' + monthYear + ' 年。綠色是實際入帳，淺綠是預計，橘色虛線是房貸月付金。';
+    $('#monthNote').textContent = '實際＝配息入帳紀錄（依入帳日，已扣補充保費與匯費）。預計＝' + (data.trades.length ? '目前實際持股' : '試算頁的配置（每人平分）') + ' × 試算頁的每單位配息，按月份對照，已扣補充保費、未扣匯費。'
+      + (countLoan ? (S ? '' : '房貸：設定頁還沒填貸款實際條件。') : '房貸不在這個人名下，不列。') + '合計的實際與差額只算到這個月。';
+  }
+  window.renderLedgerMonth = renderMonth; // 試算頁重算後更新「預計」
+  $('#monthYears').addEventListener('click', event => { const b = event.target.closest('[data-monthyear]'); if (b) { monthYear = b.dataset.monthyear; renderMonth(); } });
+  // 行事曆檔（.ics）：未來 12 個月的除息日（前一天提醒）、發放日、房貸扣款日（前一天提醒）。
+  function icsFile() {
+    const now = today(), limit = (+now.slice(0, 4) + 1) + now.slice(4);
+    const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+    const esc = t => String(t).replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+    const d8 = d => d.replace(/-/g, ''), nextDay = d => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + 1); return x.toISOString().slice(0, 10); };
+    const enc = new TextEncoder(), fold = line => { const out = []; let cur = '', bytes = 0; for (const ch of line) { const b = enc.encode(ch).length; if (bytes + b > 73) { out.push(cur); cur = ' ' + ch; bytes = 1 + b; } else { cur += ch; bytes += b; } } out.push(cur); return out; };
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//cashflow//invest//ZH-TW', 'CALSCALE:GREGORIAN', 'X-WR-CALNAME:投資配息', 'X-WR-TIMEZONE:Asia/Taipei'];
+    let count = 0;
+    const ev = (uid, date, summary, desc, remind) => {
+      count++;
+      lines.push('BEGIN:VEVENT', 'UID:' + uid + '@cashflow-invest', 'DTSTAMP:' + stamp, 'DTSTART;VALUE=DATE:' + d8(date), 'DTEND;VALUE=DATE:' + d8(nextDay(date)), 'SUMMARY:' + esc(summary));
+      if (desc) lines.push('DESCRIPTION:' + esc(desc));
+      if (remind) lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + esc(summary), 'TRIGGER:-PT15H', 'END:VALARM'); // 前一天早上 9 點
+      lines.push('END:VEVENT');
+    };
+    holdingsPlan().forEach(h => {
+      const shares = h.per.reduce((a, [, n]) => a + n, 0), name = h.stock.name || '';
+      unitPayouts(h).filter(x => x.date && x.date > now && x.date <= limit).forEach(x => {
+        const tag = x.announced ? '' : '（推估）';
+        if (x.exDate && x.exDate > now) ev('ex-' + h.code + '-' + x.exDate, x.exDate, h.code + ' 除息' + tag, h.code + ' ' + name + '。要在除息日前一個交易日（含）之前買進才領得到；有人落在虧損區時，要在除息前處理。', true);
+        ev('pay-' + h.code + '-' + x.date, x.date, h.code + ' 配息發放' + tag + ' 約 ' + money(shares * x.gross), h.code + ' ' + name + '，全部持有人合計、扣補充保費前' + (x.announced ? '（已公告）' : '（推估，日期照去年同期）') + '。', false);
+      });
+    });
+    const S = loanSchedule();
+    if (S) S.rows.filter(r => r.date > now && r.date <= limit).forEach(r => ev('loan-' + r.date, r.date, '房貸扣款 ' + money(r.pay), '第 ' + r.k + ' 期，利率 ' + r.rate + '%。請確認扣款帳戶餘額足夠。', true));
+    lines.push('END:VCALENDAR');
+    return { text: lines.flatMap(fold).join('\r\n') + '\r\n', count };
+  }
+  $('#exportICS').addEventListener('click', () => {
+    const { text, count } = icsFile();
+    if (!count) return msg('#icsMsg', '未來 12 個月沒有可加入的日期：請先在試算頁配置標的或新增買進紀錄、在設定頁填貸款。', true);
+    const blob = new Blob([text], { type: 'text/calendar;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = '投資-配息行事曆.ics';
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    msg('#icsMsg', '已下載 ' + count + ' 個日期。日期或金額變了（例如公告後）再下載一次即可更新。');
+  });
   let lastLoanSig = '';
   function renderLedger() {
     autoDividends();
@@ -641,6 +748,7 @@
       ? '<tr><th>持有人</th><th>筆數</th><th>配息總額</th><th>補充保費</th><th>8.5% 可抵減</th></tr>' + byOwner.map(r => '<tr><td>' + escapeHTML(r.n) + '</td><td>' + r.count + '</td><td>' + money(r.gross) + '</td><td>' + money(r.premium) + '</td><td>' + money(r.gross * 0.085) + '</td></tr>').join('')
         + (byOwner.length > 1 ? '<tr><td><strong>合計</strong></td><td>' + inYear.length + '</td><td><strong>' + money(tg) + '</strong></td><td>' + money(tp) + '</td><td>' + money(Math.min(tg * 0.085, 80000)) + (tg * 0.085 > 80000 ? '<small>已到上限 8 萬</small>' : '') + '</td></tr>' : '')
       : '<tr><td class="sub">' + taxYear + ' 年還沒有配息紀錄。</td></tr>';
+    renderMonth();
     $('#taxNoteLedger').textContent = byOwner.length ? taxYear + ' 年的所得在 ' + (+taxYear + 1) + ' 年 5 月申報。8.5% 可抵減稅額每一申報戶合計上限 8 萬（夫妻同一戶時合併計算）；選擇合併或分開計稅以報稅軟體試算為準。' : '';
     // 備份提醒：有紀錄卻從沒備份、或超過 30 天沒備份時標紅。
     const hasData = data.trades.length || data.dividends.length || loanStatus();
