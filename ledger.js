@@ -179,6 +179,16 @@
         </form>
         <p class="sub" id="tradeCost"></p>
         <p class="sub ledger-msg" id="tradeMsg" role="status" aria-live="polite"></p>
+        <div class="toolbar"><button type="button" class="link-btn" id="openBatch">批次輸入／匯入 CSV</button></div>
+        <dialog class="backup-dialog batch-dialog" id="batchDialog"><h3>批次輸入買賣</h3>
+          <p class="sub">一行一筆：<b>日期 買/賣 代號 股數 成交價</b>，後面可再加手續費、證交稅、持有人，用空白、逗號或 Tab 隔開，例如<br><code>2026-12-01 買 0056 1000 36.5</code><br>也可以直接選 CSV 檔：本工具匯出的 CSV（買賣與配息都會讀回）、或有「成交日期、股票代號、買賣別、成交股數、成交單價」欄位的券商檔案。手續費留空照設定頁的折數算，賣出的證交稅留空自動算；日期可用民國年。</p>
+          <textarea id="batchArea" rows="7" spellcheck="false" autocomplete="off" placeholder="2026-12-01 買 0056 1000 36.5&#10;2026-12-05 買 00878 2000 22.1" aria-label="買賣紀錄"></textarea>
+          <div class="toolbar"><label class="link-btn">選 CSV 檔<input type="file" id="batchFile" accept=".csv,text/csv,.txt" hidden></label><span class="sub batch-owner">沒寫持有人的算給 <select class="owner-pick" id="batchOwner" aria-label="預設持有人"></select></span></div>
+          <div class="batch-preview" id="batchPreview"></div>
+          <div class="toolbar"><button type="button" class="cta" id="doBatch" disabled>加入</button></div>
+          <p class="sub ledger-msg" id="batchMsg" role="status" aria-live="polite"></p>
+          <div class="toolbar"><span></span><button type="button" class="link-btn" data-close>關閉</button></div>
+        </dialog>
         <div class="ledger-list" id="tradeList"></div>
       </article>
       <article class="card"><div class="section-head"><div><h2>配息入帳</h2><p class="sub">有買進紀錄的 ETF，發放日一到會依除息前持股自動新增（標「自動」）；金額不對時按「編輯」修改，不要的按 × 刪除。補充保費留空時，單筆滿 2 萬以 2.11% 估算；匯費留空扣設定頁的預設匯費。按「再投入」可把這次配息帶到下方的股利再投入試算。</p></div></div>
@@ -332,6 +342,7 @@
       sel.value = viewOwner !== 'all' ? String(viewOwner) : keep && +keep < names.length ? keep : '0';
       sel.hidden = names.length < 2;
     });
+    $('.batch-owner').hidden = names.length < 2;
     $('#ownerChips').innerHTML = names.length < 2 ? '<span class="sub">只有 1 人</span>' : ['all', ...names.map((_, i) => i)].map(o =>
       '<button type="button" data-owner="' + o + '" aria-pressed="' + (o === viewOwner) + '">' + (o === 'all' ? '全部' : escapeHTML(names[o])) + '</button>').join('');
     syncTradeForm();
@@ -564,6 +575,73 @@
     const blob = new Blob(['\ufeff' + lines.map(l => l.map(q).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'cashflow-紀錄-' + today().replace(/-/g, '') + '.csv';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  // ---------- 批次輸入／CSV 匯入（解析在 trade-import.js） ----------
+  // 貼上或選檔後先預覽：列出可加入幾筆、略過幾筆重複、哪幾行看不懂；按「加入」才寫進記帳。
+  let batch = null;
+  function previewBatch() {
+    const text = $('#batchArea').value, button = $('#doBatch'), out = $('#batchPreview');
+    batch = null; button.disabled = true; button.textContent = '加入'; msg('#batchMsg', '');
+    if (!text.trim()) { out.innerHTML = ''; return; }
+    const I = window.CashflowImport, { rows, errors } = I.parseTrades(text, { people: people() });
+    const def = Math.min(people().length - 1, Math.max(0, Math.floor(num($('#batchOwner').value))));
+    const feeMode = feeModes.some(([v]) => v !== 'custom' && v === data.prefs?.feeMode) ? data.prefs.feeMode : '1';
+    const tradeKeys = new Set(data.trades.map(t => I.tradeKey({ ...t, owner: ownerOf(t) })));
+    const divKeys = new Set(data.dividends.map(x => I.dividendKey({ ...x, owner: ownerOf(x) })));
+    const trades = [], dividends = []; let dup = 0;
+    rows.forEach(r => {
+      const owner = r.owner ?? def;
+      if (r.kind === 'dividend') {
+        const x = { id: uid(), owner, date: r.date, code: r.code, amount: r.amount, premium: r.premium ?? autoPremium(r.amount), fee: r.wire ?? wireFee() };
+        const k = I.dividendKey(x); if (divKeys.has(k)) { dup++; return; }
+        divKeys.add(k); dividends.push(x); return;
+      }
+      const gross = r.shares * r.price;
+      const t = { id: uid(), owner, date: r.date, side: r.side, code: r.code, shares: r.shares, price: r.price,
+        fee: r.fee ?? autoFee(gross, feeMode), tax: r.tax ?? (r.side === 'sell' ? autoTax(r.code, gross) : 0) };
+      const k = I.tradeKey(t); if (tradeKeys.has(k)) { dup++; return; }
+      tradeKeys.add(k); trades.push(t);
+    });
+    // 加進去之後任何人任何一檔在某天變成負持股，就整批不加，列出是哪一筆。
+    const all = [...data.trades, ...trades], short = [];
+    [...new Set(trades.map(t => t.owner + '|' + t.code))].forEach(key => {
+      const [o, code] = key.split('|'), bad = negativeAt(all, +o, code);
+      if (bad) short.push(ownerName(+o) + ' ' + code + ' 在 ' + bad.date + ' 賣出時持股不夠');
+    });
+    const sideText = t => (t.side === 'sell' ? '賣出' : '買進');
+    const multi = people().length > 1;
+    let html = '<p class="sub"><b>可加入：買賣 ' + trades.length + ' 筆' + (dividends.length ? '、配息 ' + dividends.length + ' 筆' : '') + '</b>'
+      + (dup ? '・略過已存在的 ' + dup + ' 筆' : '') + (errors.length ? '・<span class="down">看不懂 ' + errors.length + ' 行</span>' : '') + '</p>';
+    if (errors.length) html += '<ul class="batch-errors">' + errors.slice(0, 8).map(e => '<li>第 ' + e.line + ' 行：' + escapeHTML(e.reason) + '<br><code>' + escapeHTML(e.text.slice(0, 60)) + '</code></li>').join('') + (errors.length > 8 ? '<li>…還有 ' + (errors.length - 8) + ' 行</li>' : '') + '</ul>';
+    if (short.length) html += '<ul class="batch-errors">' + short.map(t => '<li>' + escapeHTML(t) + '，請補上之前的買進</li>').join('') + '</ul>';
+    if (trades.length) html += '<div class="table-wrap"><table class="ledger-table"><tr><th>日期</th>' + (multi ? '<th>持有人</th>' : '') + '<th>買賣</th><th>代號</th><th>股數</th><th>成交價</th><th>手續費</th><th>證交稅</th></tr>'
+      + [...trades].sort(byDate).slice(0, 30).map(t => '<tr><td>' + t.date + '</td>' + (multi ? '<td>' + escapeHTML(ownerName(t.owner)) + '</td>' : '') + '<td>' + sideText(t) + '</td><td>' + t.code + '</td><td>' + t.shares.toLocaleString('zh-TW') + '</td><td>' + t.price + '</td><td>' + money(t.fee) + '</td><td>' + money(t.tax) + '</td></tr>').join('')
+      + '</table></div>' + (trades.length > 30 ? '<p class="sub">只列前 30 筆。</p>' : '');
+    out.innerHTML = html;
+    if ((trades.length || dividends.length) && !short.length) {
+      batch = { trades, dividends };
+      button.disabled = false; button.textContent = '加入 ' + (trades.length + dividends.length) + ' 筆' + (errors.length ? '（看不懂的行不加）' : '');
+    }
+  }
+  $('#openBatch').addEventListener('click', () => { $('#batchArea').value = ''; previewBatch(); openDialog($('#batchDialog')); });
+  $('#batchArea').addEventListener('input', previewBatch);
+  $('#batchOwner').addEventListener('change', previewBatch);
+  // 台灣券商的 CSV 常是 Big5：用 UTF-8 讀出亂碼時改用 Big5。
+  $('#batchFile').addEventListener('change', async event => {
+    const file = event.target.files[0]; event.target.value = ''; if (!file) return;
+    const bytes = await file.arrayBuffer();
+    let text = new TextDecoder('utf-8').decode(bytes);
+    if (text.includes('\ufffd')) { try { text = new TextDecoder('big5').decode(bytes); } catch {} }
+    $('#batchArea').value = text; previewBatch();
+  });
+  $('#doBatch').addEventListener('click', () => {
+    if (!batch) return;
+    const { trades, dividends } = batch;
+    data.trades.push(...trades); data.dividends.push(...dividends); save(); batch = null;
+    $('#batchArea').value = ''; previewBatch();
+    msg('#batchMsg', '已加入買賣 ' + trades.length + ' 筆' + (dividends.length ? '、配息 ' + dividends.length + ' 筆' : '') + '。');
+    msg('#tradeMsg', '批次加入買賣 ' + trades.length + ' 筆' + (dividends.length ? '、配息 ' + dividends.length + ' 筆' : '') + '。');
+    renderLedger();
   });
   $('#openImport').addEventListener('click', () => { $('#importArea').value = ''; msg('#importMsg', ''); openDialog($('#importDialog')); });
   $('#pasteClip').addEventListener('click', async () => {
